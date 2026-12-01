@@ -1,0 +1,28 @@
+import { getLocalDatabase } from "@/database/local-database";
+import type { BackupSnapshot } from "./crypto";
+const NAMES=["accounts","transactions","budgets","goals","loans","loanPayments","subscriptions","subscriptionPayments","activity","settings","guestState"] as const;
+export async function createLocalSnapshot():Promise<BackupSnapshot>{
+ const db=getLocalDatabase(),setting=await db.settings.get("syncDeviceId"),deviceId=typeof setting?.value==="string"?setting.value:crypto.randomUUID();
+ if(!setting){const now=new Date().toISOString();await db.settings.put({id:"syncDeviceId",key:"syncDeviceId",value:deviceId,createdAt:now,updatedAt:now});}
+ const collections:BackupSnapshot["collections"]={};
+ for(const name of NAMES){const rows=await db.table(name).toArray() as Array<Record<string,unknown>>;collections[name]=name==="settings"?rows.filter(row=>row.id!=="syncDeviceId"&&row.id!=="syncBaseline"):rows;}
+ return {format:"budgetnest.snapshot",version:1,exportedAt:new Date().toISOString(),deviceId,collections};
+}
+export async function getSyncBaseline():Promise<BackupSnapshot|undefined>{const row=await getLocalDatabase().settings.get("syncBaseline");return row?.value as BackupSnapshot|undefined;}
+export async function saveSyncBaseline(collections:BackupSnapshot["collections"]){const db=getLocalDatabase(),now=new Date().toISOString(),value:BackupSnapshot={format:"budgetnest.snapshot",version:1,exportedAt:now,deviceId:"baseline",collections};await db.settings.put({id:"syncBaseline",key:"syncBaseline",value,createdAt:now,updatedAt:now});}
+export async function applyMergedSnapshot(collections:BackupSnapshot["collections"]){
+ const db=getLocalDatabase();
+ await db.transaction("rw",db.accounts,db.transactions,db.budgets,db.goals,db.loans,db.loanPayments,db.subscriptions,db.subscriptionPayments,db.activity,db.settings,db.guestState,async()=>{
+  for(const name of NAMES){const rows=collections[name]??[];if(rows.length)await db.table(name).bulkPut(rows);}
+ });
+}
+export async function saveSyncConflicts(items:Array<{collection:string;id:string;local:Record<string,unknown>;remote:Record<string,unknown>}>){
+ const db=getLocalDatabase(),now=new Date().toISOString();
+ await db.transaction("rw",db.syncConflicts,async()=>{
+  for(const item of items){const conflictId=`${item.collection}:${item.id}`,old=await db.syncConflicts.where("conflictId").equals(conflictId).first();
+   if(old?.status==="pending")continue;
+   await db.syncConflicts.put({id:crypto.randomUUID(),conflictId,entityType:item.collection,entityId:item.id,localChangeId:"local-snapshot",remoteChangeId:"drive-snapshot",status:"pending",createdAt:now,updatedAt:now});
+  }
+ });
+}
+export async function countPendingSyncConflicts(){return getLocalDatabase().syncConflicts.where("status").equals("pending").count();}

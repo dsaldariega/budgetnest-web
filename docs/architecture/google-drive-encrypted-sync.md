@@ -1,0 +1,27 @@
+# Phase 7 — Encrypted Google Drive Backup and Sync
+
+## Web implementation
+- Portable logical IndexedDB snapshot; raw database files are never uploaded.
+- AES-256-GCM encryption with random 96-bit nonces and authenticated snapshot metadata.
+- Random 256-bit data-encryption key wrapped independently by PBKDF2-HMAC-SHA256 passphrase key and random 256-bit recovery key.
+- PBKDF2 uses 600,000 iterations and a fresh 128-bit salt.
+- Recovery key is downloaded locally and never separately uploaded.
+- Google Identity Services requests only the Google Drive app-data scope.
+- Manual sync and two-minute/online/focus checks while Settings is open.
+- A local sync baseline distinguishes one-sided edits from concurrent edits. Independent records and soft-delete tombstones merge; same-record concurrent edits create conflicts and are not overwritten.
+- Drive update uses an HTTP ETag precondition to reject stale writes.
+
+## Google setup
+1. Create a Google OAuth 2.0 Web application client.
+2. Enable Google Drive API and configure authorized origins for local development and the deployed BudgetNest origin.
+3. Set `NEXT_PUBLIC_GOOGLE_DRIVE_CLIENT_ID` in the frontend environment and redeploy.
+4. In Settings, connect Drive, enter a passphrase (minimum 12 characters), and select Sync now.
+5. Store the downloaded recovery-key file offline, separately from Drive.
+
+## Security and known limitations
+- Plaintext financial data, passphrases, DEKs, recovery secrets, and OAuth tokens are not sent to BudgetNest APIs.
+- OAuth token and passphrase remain in page memory; reconnect/re-enter after reload or expiry.
+- This is an initial web implementation, not a completed security audit.
+- Conflict markers are recorded, but per-field conflict-resolution UI is not yet implemented.
+- Auto-sync is active-page only; no service-worker/background sync.
+- Mobile SQLite adapter, cross-platform deterministic contract tests, two-device restore/recovery E2E, key rotation, OAuth quota/expiry testing, and CSP/XSS review remain outstanding.

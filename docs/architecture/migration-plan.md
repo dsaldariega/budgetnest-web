@@ -94,15 +94,15 @@ Every entity migration is marker-protected and transactional. A failed migration
 - [ ] Verify first-run migration from a real authenticated Supabase account and a guest session.
 
 ### Phase 7 — Encrypted Google Drive Backup and Sync
-- [ ] Rebuild the encrypted backup envelope and key wrapping.
-- [ ] Add passphrase recovery and optional downloadable recovery key.
-- [ ] Add Google OAuth and user-owned Drive transport.
-- [ ] Add automatic and manual synchronization, idempotent operations, tombstones, and conflict UI.
-- [ ] Verify restore, recovery, multi-device conflict handling, and security behavior.
+- [x] Implement the web encrypted backup envelope and key wrapping (AES-256-GCM, PBKDF2, independent passphrase/recovery wrappers).
+- [x] Add passphrase unlock and downloadable recovery key for the web client.
+- [x] Add Google OAuth and user-owned Drive app-data transport for the web client.
+- [x] Add manual sync, active-page automatic checks, tombstone-preserving snapshots, and conservative conflict detection; per-field conflict resolution and a durable operation journal remain pending.
+- [ ] Verify restore, recovery, multi-device conflict handling, and security behavior with runtime and two-device tests.
 
 ## Known remaining gaps
-- Phase 7 is not present on the current GitHub branch and must be rebuilt.
-- Google Drive OAuth, encrypted upload/download, recovery-key restore, and cross-device sync are not yet available.
+- Phase 7 web encrypted backup/sync implementation is now present; runtime, OAuth, recovery, two-device, and security verification remain pending.
+- Google Drive OAuth and encrypted web upload/download are implemented; mobile parity, per-field conflict resolution, recovery E2E, and cross-device verification remain pending.
 - Supabase/API code is intentionally retained for first-run migration, legacy authentication, and feedback.
 - The legacy guest API adapter remains in the repository for compatibility; local financial CRUD must not fall back to volatile guest writes.
 - Mobile SQLite parity, a shared cross-platform domain package, and cross-platform end-to-end tests remain pending.

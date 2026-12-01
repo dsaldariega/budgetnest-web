@@ -8,6 +8,7 @@ import {
 import { DownloadRounded, FileUploadRounded, PaletteRounded, SettingsRounded } from "@mui/icons-material";
 import { getLocalDatabase, listLocalAccounts, listLocalTransactions, recordLocalActivity, saveLocalTransaction } from "@/database";
 import { useThemeMode } from "@/components/theme-provider";
+import { GoogleDriveSyncManager } from "@/components/google-drive-sync-manager";
 
 const currencies = [
   { code: "PHP", name: "Philippine Peso" }, { code: "USD", name: "US Dollar" },
@@ -214,7 +215,8 @@ export function LocalSettingsManager() {
           </Stack>
         </Stack>
       </Paper>
-      <Alert severity="info">BudgetNest stores financial data locally in this browser. Encrypted Google Drive backup and synchronization are handled separately from the local database.</Alert>
+      <GoogleDriveSyncManager />
+      <Alert severity="info">BudgetNest stores financial data locally in this browser. Drive receives encrypted backups only; it is not a live financial database.</Alert>
     </Stack>
   );
 }
