@@ -1,26 +1,167 @@
 import Dexie, { type Table } from "dexie";
-export interface LocalRecord { id: string; createdAt: string; updatedAt: string; deletedAt?: string; }
+
+export interface LocalRecord {
+  id: string;
+  createdAt: string;
+  updatedAt: string;
+  deletedAt?: string;
+}
+
 export type AccountType = "cash" | "bank" | "e_wallet" | "credit" | "investment" | "other";
-export interface AccountRecord extends LocalRecord { name: string; account_type: AccountType; currency: string; opening_balance: number; is_archived: boolean; }
+export interface AccountRecord extends LocalRecord {
+  name: string;
+  account_type: AccountType;
+  currency: string;
+  opening_balance: number;
+  is_archived: boolean;
+}
+
 export type TransactionType = "income" | "expense" | "transfer";
 export type TransferDirection = "in" | "out";
-export interface TransactionRecord extends LocalRecord { account_id: string; transaction_type: TransactionType; amount: number; category: string | null; description: string | null; transaction_date: string; transfer_group_id: string | null; transfer_direction: TransferDirection | null; }
-export interface SyncChange extends LocalRecord { entityType: string; entityId: string; operation: "create" | "update" | "delete"; changeId: string; deviceId: string; baseVersion?: number; version: number; payload?: unknown; syncedAt?: string; }
-export interface SyncConflict extends LocalRecord { conflictId: string; entityType: string; entityId: string; localChangeId: string; remoteChangeId: string; status: "pending" | "resolved" | "dismissed"; resolution?: "keep-local" | "keep-remote" | "keep-both" | "manual"; }
+export interface TransactionRecord extends LocalRecord {
+  account_id: string;
+  transaction_type: TransactionType;
+  amount: number;
+  category: string | null;
+  description: string | null;
+  transaction_date: string;
+  transfer_group_id: string | null;
+  transfer_direction: TransferDirection | null;
+}
+
+export interface SyncChange extends LocalRecord {
+  entityType: string;
+  entityId: string;
+  operation: "create" | "update" | "delete";
+  changeId: string;
+  deviceId: string;
+  baseVersion?: number;
+  version: number;
+  payload?: unknown;
+  syncedAt?: string;
+}
+export interface SyncConflict extends LocalRecord {
+  conflictId: string;
+  entityType: string;
+  entityId: string;
+  localChangeId: string;
+  remoteChangeId: string;
+  status: "pending" | "resolved" | "dismissed";
+  resolution?: "keep-local" | "keep-remote" | "keep-both" | "manual";
+}
 export type LoanStatus = "active" | "paid" | "paused";
 export type LoanInterestType = "flat_rate" | "reducing_balance";
 export type LoanAllocationMethod = "manual" | "automatic";
-export interface LoanRecord extends LocalRecord { user_id:string; account_id:string; name:string; principal_amount:number; monthly_interest_rate:number; interest_type:LoanInterestType; term_months:number; start_date:string; due_date:string|null; notes:string|null; status:LoanStatus; }
-export interface LoanPaymentRecord extends LocalRecord { user_id:string; loan_id:string; amount:number; principal_paid:number; interest_paid:number; payment_date:string; notes:string|null; allocation_method:LoanAllocationMethod; }
-export type SubscriptionFrequency = "weekly" | "monthly" | "quarterly" | "yearly";
-export interface SubscriptionRecord extends LocalRecord { user_id:string; account_id:string; name:string; amount:number; billing_frequency:SubscriptionFrequency; next_billing_date:string; category:string|null; notes:string|null; is_active:boolean; }
-export interface SubscriptionPaymentRecord extends LocalRecord { user_id:string; subscription_id:string; amount:number; billing_date:string; paid_date:string; notes:string|null; }
-export interface AppSetting extends LocalRecord { key: string; value: unknown; }
-class BudgetNestDatabase extends Dexie {
- accounts!: Table<AccountRecord, string>; transactions!: Table<TransactionRecord, string>; budgets!: Table<LocalRecord, string>; goals!: Table<LocalRecord, string>; loans!: Table<LoanRecord, string>; loanPayments!: Table<LoanPaymentRecord, string>; subscriptions!: Table<SubscriptionRecord, string>; subscriptionPayments!: Table<SubscriptionPaymentRecord, string>; activity!: Table<LocalRecord, string>; settings!: Table<AppSetting, string>; syncChanges!: Table<SyncChange, string>; syncConflicts!: Table<SyncConflict, string>;
- constructor() { super("BudgetNest"); this.version(3).stores({ accounts: "&id, updatedAt, deletedAt", transactions: "&id, updatedAt, deletedAt, transaction_date, account_id, transfer_group_id", budgets: "&id, updatedAt, deletedAt, period", goals: "&id, updatedAt, deletedAt, status", loans: "&id, updatedAt, deletedAt, status, memberAccountId", loanPayments: "&id, updatedAt, deletedAt, loanId, paymentDate", subscriptions: "&id, updatedAt, deletedAt, status, nextBillingDate", subscriptionPayments: "&id, updatedAt, deletedAt, subscriptionId, paymentDate", activity: "&id, updatedAt, entityType, entityId", settings: "&id, &key, updatedAt", syncChanges: "&id, &changeId, entityType, entityId, operation, syncedAt, updatedAt", syncConflicts: "&id, &conflictId, entityType, entityId, status, updatedAt" }); }
+export interface LoanRecord extends LocalRecord {
+  user_id: string;
+  account_id: string;
+  name: string;
+  principal_amount: number;
+  monthly_interest_rate: number;
+  interest_type: LoanInterestType;
+  term_months: number;
+  start_date: string;
+  due_date: string | null;
+  notes: string | null;
+  status: LoanStatus;
 }
+export interface LoanPaymentRecord extends LocalRecord {
+  user_id: string;
+  loan_id: string;
+  amount: number;
+  principal_paid: number;
+  interest_paid: number;
+  payment_date: string;
+  notes: string | null;
+  allocation_method: LoanAllocationMethod;
+}
+export type SubscriptionFrequency = "weekly" | "monthly" | "quarterly" | "yearly";
+export interface SubscriptionRecord extends LocalRecord {
+  user_id: string;
+  account_id: string;
+  name: string;
+  amount: number;
+  billing_frequency: SubscriptionFrequency;
+  next_billing_date: string;
+  category: string | null;
+  notes: string | null;
+  is_active: boolean;
+}
+export interface SubscriptionPaymentRecord extends LocalRecord {
+  user_id: string;
+  subscription_id: string;
+  amount: number;
+  billing_date: string;
+  paid_date: string;
+  notes: string | null;
+}
+export interface AppSetting extends LocalRecord { key: string; value: unknown; }
+export interface GuestStateRecord extends LocalRecord { state: Record<string, unknown>; }
+
+class BudgetNestDatabase extends Dexie {
+  accounts!: Table<AccountRecord, string>;
+  transactions!: Table<TransactionRecord, string>;
+  budgets!: Table<LocalRecord, string>;
+  goals!: Table<LocalRecord, string>;
+  loans!: Table<LoanRecord, string>;
+  loanPayments!: Table<LoanPaymentRecord, string>;
+  subscriptions!: Table<SubscriptionRecord, string>;
+  subscriptionPayments!: Table<SubscriptionPaymentRecord, string>;
+  activity!: Table<LocalRecord, string>;
+  settings!: Table<AppSetting, string>;
+  guestState!: Table<GuestStateRecord, string>;
+  syncChanges!: Table<SyncChange, string>;
+  syncConflicts!: Table<SyncConflict, string>;
+
+  constructor() {
+    super("BudgetNest");
+    this.version(3).stores({
+      accounts: "&id, updatedAt, deletedAt",
+      transactions: "&id, updatedAt, deletedAt, transaction_date, account_id, transfer_group_id",
+      budgets: "&id, updatedAt, deletedAt, period",
+      goals: "&id, updatedAt, deletedAt, status",
+      loans: "&id, updatedAt, deletedAt, status, memberAccountId",
+      loanPayments: "&id, updatedAt, deletedAt, loanId, paymentDate",
+      subscriptions: "&id, updatedAt, deletedAt, status, nextBillingDate",
+      subscriptionPayments: "&id, updatedAt, deletedAt, subscriptionId, paymentDate",
+      activity: "&id, updatedAt, entityType, entityId",
+      settings: "&id, &key, updatedAt",
+      syncChanges: "&id, &changeId, entityType, entityId, operation, syncedAt, updatedAt",
+      syncConflicts: "&id, &conflictId, entityType, entityId, status, updatedAt",
+    });
+    // v4 aligns every IndexedDB index with the actual persisted field names.
+    // Dexie rebuilds these indexes without discarding existing records.
+    this.version(4).stores({
+      accounts: "&id, updatedAt, deletedAt",
+      transactions: "&id, updatedAt, deletedAt, transaction_date, account_id, transfer_group_id",
+      budgets: "&id, updatedAt, deletedAt, account_id, category, period, start_date, end_date",
+      goals: "&id, updatedAt, deletedAt, account_id, status, target_date",
+      loans: "&id, updatedAt, deletedAt, account_id, status, start_date, due_date",
+      loanPayments: "&id, updatedAt, deletedAt, loan_id, payment_date",
+      subscriptions: "&id, updatedAt, deletedAt, account_id, is_active, next_billing_date",
+      subscriptionPayments: "&id, updatedAt, deletedAt, subscription_id, billing_date, paid_date",
+      activity: "&id, updatedAt, entity_type, entity_id, created_at",
+      settings: "&id, &key, updatedAt",
+      guestState: "&id, updatedAt",
+      syncChanges: "&id, &changeId, entityType, entityId, operation, syncedAt, updatedAt",
+      syncConflicts: "&id, &conflictId, entityType, entityId, status, updatedAt",
+    });
+  }
+}
+
 let database: BudgetNestDatabase | undefined;
+
 /** Lazily create IndexedDB only in a browser context; safe to import during SSR. */
-export function getLocalDatabase(): BudgetNestDatabase { if (typeof window === "undefined") throw new Error("BudgetNest local storage is only available in the browser."); database ??= new BudgetNestDatabase(); return database; }
-export async function closeLocalDatabase(): Promise<void> { if (!database) return; database.close(); database = undefined; }
+export function getLocalDatabase(): BudgetNestDatabase {
+  if (typeof window === "undefined") {
+    throw new Error("BudgetNest local storage is only available in the browser.");
+  }
+  database ??= new BudgetNestDatabase();
+  return database;
+}
+
+export async function closeLocalDatabase(): Promise<void> {
+  if (!database) return;
+  database.close();
+  database = undefined;
+}
