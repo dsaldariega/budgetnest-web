@@ -34,6 +34,8 @@ import {
 } from "@mui/material";
 import { apiRequest } from "@/lib/api";
 import { createClient } from "@/lib/supabase/client";
+import { ensureLocalFinancialData, ensureLocalBudgets, ensureLocalGoals, ensureLocalSubscriptions } from "@/database/migration";
+import { getLocalDatabase, listLocalAccounts, listLocalTransactions, listLocalBudgets, listLocalGoals, listLocalSubscriptions } from "@/database";
 
 type Account = {
   id: string;
@@ -419,147 +421,37 @@ export function DashboardManager() {
     setLoading(true);
     setError("");
 
-    // Supabase is only needed for authenticated/cloud data. Guests use the
-    // local guest store through apiRequest and should never be blocked by
-    // missing authentication configuration.
     let user: { id: string; email?: string } | null = null;
     if (supabase) {
-      const {
-        data: { session },
-      } = await supabase.auth.getSession();
+      const { data: { session } } = await supabase.auth.getSession();
       user = session?.user ?? null;
     }
     if (signal.aborted) return;
     currentUserId.current = user?.id ?? null;
     setIsFeedbackAdmin(user?.email?.trim().toLowerCase() === "dsaldariega@gmail.com");
-    if (!user) {
-      try {
-        const [
-          accountResult,
-          transactionResult,
-          budgetResult,
-          goalResult,
-          subscriptionResult,
-        ] = await Promise.all([
-          apiRequest<{ accounts: Account[]; defaultCurrency?: string }>("/accounts", { signal }),
-          apiRequest<{ transactions: Transaction[] }>("/transactions", { signal }),
-          apiRequest<{ budgets: Budget[] }>("/budgets", { signal }),
-          apiRequest<{ goals: Goal[] }>("/goals", { signal }),
-          apiRequest<{ subscriptions: Subscription[] }>("/subscriptions", { signal }),
-        ]);
-        if (requestId !== loadRequestId.current || signal.aborted) return;
-        setAccounts(accountResult.accounts ?? []);
-        setDefaultCurrency(accountResult.defaultCurrency || "PHP");
-        setTransactions(transactionResult.transactions ?? []);
-        setBudgets(budgetResult.budgets ?? []);
-        setGoals(goalResult.goals ?? []);
-        setSubscriptions(subscriptionResult.subscriptions ?? []);
-        setNow(new Date());
-      } catch (loadError) {
-        if (requestId === loadRequestId.current && !signal.aborted) {
-          setError(
-            loadError instanceof Error
-              ? loadError.message
-              : "Unable to load guest dashboard data.",
-          );
-        }
-      } finally {
-        if (requestId === loadRequestId.current && !signal.aborted) setLoading(false);
-      }
-      return;
-    }
 
-    // A signed-in session requires a configured Supabase client. Keep the
-    // narrowed client in a local constant for use by the async query helpers.
-    if (!supabase) {
-      if (!signal.aborted) {
-        setError("Authentication service is not configured.");
-        setLoading(false);
-      }
-      return;
-    }
-    const authenticatedSupabase = supabase;
-
-    const fetchAllTransactions = async () => {
-      const rows: Transaction[] = [];
-      const pageSize = 1000;
-      for (let offset = 0; ; offset += pageSize) {
-        const result = await authenticatedSupabase
-          .from("transactions")
-          .select(
-            "id,account_id,transaction_type,amount,category,description,transaction_date,transfer_direction",
-          )
-          .eq("user_id", user.id)
-          .order("transaction_date", { ascending: false })
-          .range(offset, offset + pageSize - 1)
-          .abortSignal(signal);
-        if (result.error) return { data: null, error: result.error };
-        const page = (result.data ?? []) as Transaction[];
-        rows.push(...page);
-        if (page.length < pageSize) break;
-      }
-      return { data: rows, error: null };
-    };
     try {
-      const [
-        accountApiResult,
-        transactionResult,
-        budgetResult,
-        goalResult,
-        subscriptionResult,
-      ] = await Promise.all([
-        apiRequest<{ accounts: Account[]; defaultCurrency?: string }>("/accounts", { signal }),
-        fetchAllTransactions(),
-        authenticatedSupabase
-          .from("budgets")
-          .select(
-            "id,account_id,name,category,amount,period,start_date,end_date",
-          )
-          .eq("user_id", user.id)
-          .order("created_at", { ascending: false })
-          .abortSignal(signal),
-        authenticatedSupabase
-          .from("savings_goals")
-          .select(
-            "id,account_id,name,target_amount,current_amount,target_date,status",
-          )
-          .eq("user_id", user.id)
-          .order("created_at", { ascending: false })
-          .abortSignal(signal),
-        authenticatedSupabase
-          .from("subscriptions")
-          .select(
-            "id,account_id,name,amount,billing_frequency,next_billing_date,is_active",
-          )
-          .eq("user_id", user.id)
-          .eq("is_active", true)
-          .order("next_billing_date", { ascending: true })
-          .abortSignal(signal),
-      ]);
-
+      await ensureLocalFinancialData(() => apiRequest("/accounts", { signal }));
+      await ensureLocalBudgets(() => apiRequest("/budgets", { signal }));
+      await ensureLocalGoals(() => apiRequest("/goals", { signal }));
+      await ensureLocalSubscriptions(() => apiRequest("/subscriptions", { signal }));
       if (requestId !== loadRequestId.current || signal.aborted) return;
-      const failed = [
-        transactionResult,
-        budgetResult,
-        goalResult,
-        subscriptionResult,
-      ].find((result) => result.error);
-      if (failed?.error) setError(failed.error.message);
 
-      setAccounts(accountApiResult.accounts ?? []);
-      setDefaultCurrency(accountApiResult.defaultCurrency || "PHP");
-      setTransactions((transactionResult.data ?? []) as Transaction[]);
-      setBudgets((budgetResult.data ?? []) as Budget[]);
-      setGoals((goalResult.data ?? []) as Goal[]);
-      setSubscriptions((subscriptionResult.data ?? []) as Subscription[]);
+      const [localAccounts, localTransactions, localBudgets, localGoals, localSubscriptions, currencySetting] = await Promise.all([
+        listLocalAccounts(), listLocalTransactions(), listLocalBudgets(), listLocalGoals(),
+        listLocalSubscriptions(), getLocalDatabase().settings.get("defaultCurrency"),
+      ]);
+      if (requestId !== loadRequestId.current || signal.aborted) return;
+      setAccounts(localAccounts as Account[]);
+      setTransactions(localTransactions as Transaction[]);
+      setBudgets(localBudgets as Budget[]);
+      setGoals(localGoals as Goal[]);
+      setSubscriptions(localSubscriptions as Subscription[]);
+      setDefaultCurrency(typeof currencySetting?.value === "string" ? currencySetting.value : "PHP");
       setNow(new Date());
     } catch (loadError) {
       if (requestId === loadRequestId.current && !signal.aborted) {
-        setError(
-          loadError instanceof Error
-            ? loadError.message
-            : "Unable to load dashboard data.",
-        );
+        setError(loadError instanceof Error ? loadError.message : "Unable to load dashboard data.");
       }
     } finally {
       if (requestId === loadRequestId.current && !signal.aborted) setLoading(false);

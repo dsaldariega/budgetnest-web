@@ -30,6 +30,8 @@ import {
   Typography,
 } from "@mui/material";
 import { apiRequest } from "@/lib/api";
+import { ensureLocalActivity } from "@/database/migration";
+import { listLocalActivity } from "@/database";
 
 type Activity = {
   id: string;
@@ -124,18 +126,15 @@ export function ActivityManager() {
     setLoading(true);
     setError("");
     try {
-      const params = new URLSearchParams();
-      if (periodFilter !== "all") params.set("days", periodFilter);
-      if (entityFilter !== "all") params.set("entity_type", entityFilter);
-      const suffix = params.toString() ? `?${params.toString()}` : "";
-      const result = await apiRequest<{ activities: Activity[] }>(
-        `/activity${suffix}`,
-      );
-      setItems(result.activities ?? []);
+      await ensureLocalActivity(() => apiRequest("/activity"));
+      const rows = await listLocalActivity({
+        days: periodFilter === "all" ? undefined : Number(periodFilter),
+        entityType: entityFilter === "all" ? undefined : entityFilter,
+        limit: 500,
+      });
+      setItems(rows as Activity[]);
     } catch (cause) {
-      setError(
-        cause instanceof Error ? cause.message : "Unable to load activity.",
-      );
+      setError(cause instanceof Error ? cause.message : "Unable to load activity.");
     } finally {
       setLoading(false);
     }

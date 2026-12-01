@@ -11,6 +11,8 @@ import {
   MenuItem, Paper, Stack, TextField, Tooltip, Typography,
 } from "@mui/material";
 import { apiRequest } from "@/lib/api";
+import { ensureLocalFinancialData, ensureLocalGoals } from "@/database/migration";
+import { listLocalAccounts, listLocalGoals, saveLocalGoal, updateLocalGoal, removeLocalGoal } from "@/database";
 import { SuccessToast } from "@/components/success-toast";
 
 type GoalStatus = "active" | "completed" | "paused";
@@ -116,9 +118,12 @@ export function GoalsManager() {
     const { signal } = controller;
     setLoading(true); setError("");
     try {
-      const data = await apiRequest<{ accounts: Account[]; goals: Goal[] }>("/goals", { signal });
+      await ensureLocalFinancialData(() => apiRequest("/accounts", { signal }));
+      await ensureLocalGoals(() => apiRequest("/goals", { signal }));
       if (signal.aborted) return;
-      setAccounts(data.accounts); setGoals(data.goals);
+      const [localAccounts, localGoals] = await Promise.all([listLocalAccounts(), listLocalGoals()]);
+      setAccounts(localAccounts as Account[]);
+      setGoals(localGoals.map(row => ({ ...row, created_at: row.createdAt })) as Goal[]);
     } catch (cause) {
       if (!signal.aborted) setError(cause instanceof Error ? cause.message : "Unable to load savings goals.");
     } finally { if (!signal.aborted) setLoading(false); }
@@ -143,7 +148,8 @@ export function GoalsManager() {
     const current = Number(value.current_amount), target = Number(value.target_amount);
     const payload = { account_id: value.account_id, name: value.name, target_amount: target, current_amount: current, target_date: value.target_date || null, status: current >= target ? "completed" : value.status };
     try {
-      await apiRequest<{ goal: Goal }>(editing ? `/goals/${editing.id}` : "/goals", { method: editing ? "PUT" : "POST", body: JSON.stringify(payload) });
+      if (editing) await updateLocalGoal(editing.id, payload);
+      else await saveLocalGoal({ ...payload, user_id: "local" });
       setDialogOpen(false); setNotice(editing ? "Savings goal updated." : "Savings goal created."); await loadData();
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Unable to save savings goal."); }
     finally { setSaving(false); }
@@ -152,7 +158,7 @@ export function GoalsManager() {
     if (!deleteTarget) return;
     setSaving(true); setError("");
     try {
-      await apiRequest<void>(`/goals/${deleteTarget.id}`, { method: "DELETE" });
+      await removeLocalGoal(deleteTarget.id);
       setDeleteTarget(null); setNotice("Savings goal deleted."); await loadData();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Unable to delete savings goal."); setDeleteTarget(null);
@@ -161,7 +167,7 @@ export function GoalsManager() {
   async function setStatus(goal: Goal, status: GoalStatus) {
     setMenu(null); setError("");
     try {
-      await apiRequest<{ goal: Goal }>(`/goals/${goal.id}/status`, { method: "PATCH", body: JSON.stringify({ status }) });
+      await updateLocalGoal(goal.id, { status });
       setNotice(status === "completed" ? "Goal marked as completed." : status === "paused" ? "Goal paused." : "Goal resumed."); await loadData();
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Unable to update goal status."); }
   }

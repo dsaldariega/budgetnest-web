@@ -27,3 +27,94 @@ export async function ensureLocalSubscriptions(loadRemote:()=>Promise<RemoteSubs
   await db.settings.put({id:SUBSCRIPTION_MIGRATION_KEY,key:SUBSCRIPTION_MIGRATION_KEY,value:true,createdAt:now,updatedAt:now});
  }); return true;
 }
+
+
+import type { BudgetRecord, GoalRecord, ActivityRecord } from "./local-database";
+export type RemoteBudgetSnapshot = { budgets: Array<Record<string, unknown>> };
+export type RemoteGoalSnapshot = { goals: Array<Record<string, unknown>> };
+export type RemoteActivitySnapshot = { activities: Array<Record<string, unknown>> };
+async function migrationMarker(key: string) {
+  const db = getLocalDatabase();
+  return (await db.settings.get(key))?.value === true;
+}
+async function markMigration(key: string, now: string) {
+  await getLocalDatabase().settings.put({ id: key, key, value: true, createdAt: now, updatedAt: now });
+}
+export async function ensureLocalBudgets(loadRemote: () => Promise<RemoteBudgetSnapshot>) {
+  const db = getLocalDatabase(), key = "local-budgets-v1";
+  if (await migrationMarker(key)) return false;
+  const snapshot = await loadRemote();
+  const now = new Date().toISOString();
+  const rows: BudgetRecord[] = snapshot.budgets.map((item) => {
+    const id = String(item.id ?? "");
+    const accountId = String(item.account_id ?? "");
+    const amount = Number(item.amount);
+    const period = item.period;
+    if (!id || !accountId || !Number.isFinite(amount) || amount <= 0 ||
+      !["weekly", "monthly", "yearly", "custom"].includes(String(period)) ||
+      !/^\d{4}-\d{2}-\d{2}$/.test(String(item.start_date ?? ""))) {
+      throw new Error("Budget migration stopped: a remote budget contains invalid required fields.");
+    }
+    return {
+      id, user_id: String(item.user_id ?? "local"), account_id: accountId,
+      name: String(item.name ?? ""), category: String(item.category ?? ""), amount,
+      period: period as BudgetRecord["period"], start_date: String(item.start_date),
+      end_date: item.end_date == null ? null : String(item.end_date),
+      createdAt: String(item.created_at ?? now), updatedAt: now,
+    };
+  });
+  await db.transaction("rw", db.budgets, db.settings, async () => {
+    await db.budgets.bulkPut(rows);
+    await db.settings.put({ id: key, key, value: true, createdAt: now, updatedAt: now });
+  });
+  return true;
+}
+export async function ensureLocalGoals(loadRemote: () => Promise<RemoteGoalSnapshot>) {
+  const db = getLocalDatabase(), key = "local-goals-v1";
+  if (await migrationMarker(key)) return false;
+  const snapshot = await loadRemote();
+  const now = new Date().toISOString();
+  const rows: GoalRecord[] = snapshot.goals.map((item) => {
+    const id = String(item.id ?? "");
+    const accountId = String(item.account_id ?? "");
+    const target = Number(item.target_amount), current = Number(item.current_amount ?? 0);
+    if (!id || !accountId || !Number.isFinite(target) || target <= 0 ||
+      !Number.isFinite(current) || current < 0 || current > target) {
+      throw new Error("Savings goal migration stopped: a remote goal contains invalid required fields.");
+    }
+    const status = item.status === "completed" || item.status === "paused" ? item.status : "active";
+    return {
+      id, user_id: String(item.user_id ?? "local"), account_id: accountId,
+      name: String(item.name ?? ""), target_amount: target, current_amount: current,
+      target_date: item.target_date == null ? null : String(item.target_date),
+      status, createdAt: String(item.created_at ?? now), updatedAt: now,
+    };
+  });
+  await db.transaction("rw", db.goals, db.settings, async () => {
+    await db.goals.bulkPut(rows);
+    await db.settings.put({ id: key, key, value: true, createdAt: now, updatedAt: now });
+  });
+  return true;
+}
+export async function ensureLocalActivity(loadRemote: () => Promise<RemoteActivitySnapshot>) {
+  const db = getLocalDatabase(), key = "local-activity-v1";
+  if (await migrationMarker(key)) return false;
+  const snapshot = await loadRemote();
+  const now = new Date().toISOString();
+  const rows: ActivityRecord[] = snapshot.activities.map((item) => {
+    const createdAt = String(item.created_at ?? now);
+    return {
+      id: String(item.id ?? crypto.randomUUID()),
+      action: String(item.action ?? "activity.recorded"),
+      entity_type: item.entity_type == null ? null : String(item.entity_type),
+      entity_id: item.entity_id == null ? null : String(item.entity_id),
+      details: item.details && typeof item.details === "object" ? item.details as Record<string, unknown> : {},
+      created_at: createdAt, createdAt, updatedAt: now,
+    };
+  });
+  await db.transaction("rw", db.activity, db.settings, async () => {
+    await db.activity.bulkPut(rows);
+    await db.settings.put({ id: key, key, value: true, createdAt: now, updatedAt: now });
+  });
+  return true;
+}

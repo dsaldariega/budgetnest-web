@@ -95,19 +95,31 @@ export interface SubscriptionPaymentRecord extends LocalRecord {
   paid_date: string;
   notes: string | null;
 }
+export interface BudgetRecord extends LocalRecord {
+  user_id: string; account_id: string; name: string; category: string; amount: number;
+  period: "weekly" | "monthly" | "yearly" | "custom"; start_date: string; end_date: string | null;
+}
+export interface GoalRecord extends LocalRecord {
+  user_id: string; account_id: string; name: string; target_amount: number; current_amount: number;
+  target_date: string | null; status: "active" | "completed" | "paused";
+}
+export interface ActivityRecord extends LocalRecord {
+  action: string; entity_type: string | null; entity_id: string | null;
+  details: Record<string, unknown>; created_at: string;
+}
 export interface AppSetting extends LocalRecord { key: string; value: unknown; }
 export interface GuestStateRecord extends LocalRecord { state: Record<string, unknown>; }
 
 class BudgetNestDatabase extends Dexie {
   accounts!: Table<AccountRecord, string>;
   transactions!: Table<TransactionRecord, string>;
-  budgets!: Table<LocalRecord, string>;
-  goals!: Table<LocalRecord, string>;
+  budgets!: Table<BudgetRecord, string>;
+  goals!: Table<GoalRecord, string>;
   loans!: Table<LoanRecord, string>;
   loanPayments!: Table<LoanPaymentRecord, string>;
   subscriptions!: Table<SubscriptionRecord, string>;
   subscriptionPayments!: Table<SubscriptionPaymentRecord, string>;
-  activity!: Table<LocalRecord, string>;
+  activity!: Table<ActivityRecord, string>;
   settings!: Table<AppSetting, string>;
   guestState!: Table<GuestStateRecord, string>;
   syncChanges!: Table<SyncChange, string>;

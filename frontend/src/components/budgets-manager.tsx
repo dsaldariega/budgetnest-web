@@ -34,6 +34,8 @@ import {
   Typography,
 } from "@mui/material";
 import { apiRequest } from "@/lib/api";
+import { ensureLocalFinancialData, ensureLocalBudgets } from "@/database/migration";
+import { listLocalAccounts, listLocalTransactions, listLocalBudgets, saveLocalBudget, updateLocalBudget, removeLocalBudget } from "@/database";
 import { SuccessToast } from "@/components/success-toast";
 
 type Period = "weekly" | "monthly" | "yearly" | "custom";
@@ -465,19 +467,22 @@ export function BudgetsManager() {
     setLoading(true);
     setError("");
     try {
-      const data = await apiRequest<{
-        accounts: Account[];
-        budgets: Budget[];
-        expenses: Expense[];
-      }>("/budgets", { signal });
+      await ensureLocalFinancialData(() => apiRequest("/accounts", { signal }));
+      await ensureLocalBudgets(() => apiRequest("/budgets", { signal }));
       if (signal.aborted) return;
-      setAccounts(data.accounts);
-      setBudgets(data.budgets);
-      setExpenses(data.expenses);
+      const [localAccounts, localTransactions, localBudgets] = await Promise.all([
+        listLocalAccounts(), listLocalTransactions(), listLocalBudgets(),
+      ]);
+      setAccounts(localAccounts as Account[]);
+      setBudgets(localBudgets.map(row => ({ ...row, created_at: row.createdAt })) as Budget[]);
+      setExpenses(localTransactions
+        .filter(row => row.transaction_type === "expense")
+        .map(row => ({
+          account_id: row.account_id, category: row.category, amount: row.amount,
+          transaction_date: row.transaction_date, transaction_type: row.transaction_type,
+        })));
     } catch (cause) {
-      if (!signal.aborted) setError(
-        cause instanceof Error ? cause.message : "Unable to load budgets.",
-      );
+      if (!signal.aborted) setError(cause instanceof Error ? cause.message : "Unable to load budgets.");
     } finally {
       if (!signal.aborted) setLoading(false);
     }
@@ -523,13 +528,8 @@ export function BudgetsManager() {
       end_date: value.end_date || null,
     };
     try {
-      await apiRequest<{ budget: Budget }>(
-        editing ? `/budgets/${editing.id}` : "/budgets",
-        {
-          method: editing ? "PUT" : "POST",
-          body: JSON.stringify(payload),
-        },
-      );
+      if (editing) await updateLocalBudget(editing.id, payload);
+      else await saveLocalBudget({ ...payload, user_id: "local" });
       setDialogOpen(false);
       setNotice(editing ? "Budget updated." : "Budget created.");
       await loadData();
@@ -547,9 +547,7 @@ export function BudgetsManager() {
     setSaving(true);
     setError("");
     try {
-      await apiRequest<void>(`/budgets/${deleteTarget.id}`, {
-        method: "DELETE",
-      });
+      await removeLocalBudget(deleteTarget.id);
       setDeleteTarget(null);
       setNotice("Budget deleted.");
       await loadData();

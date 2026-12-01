@@ -100,3 +100,64 @@ export async function removeLocalSubscriptionPayment(subscriptionId:string,payme
  if(nextDate===addSubscriptionBillingPeriod(payment.billing_date,subscription.billing_frequency)) nextDate=payment.billing_date;
  await db.transaction("rw",db.subscriptionPayments,db.subscriptions,async()=>{await db.subscriptionPayments.put({...payment,updatedAt:now,deletedAt:now});await db.subscriptions.put({...subscription,next_billing_date:nextDate,updatedAt:now});});
 }
+
+
+export type BudgetInput = Omit<import("./local-database").BudgetRecord, "id" | "createdAt" | "updatedAt" | "deletedAt"> & { id?: string } & Partial<Pick<import("./local-database").BudgetRecord, "createdAt" | "updatedAt">>;
+export type GoalInput = Omit<import("./local-database").GoalRecord, "id" | "createdAt" | "updatedAt" | "deletedAt"> & { id?: string } & Partial<Pick<import("./local-database").GoalRecord, "createdAt" | "updatedAt">>;
+export async function recordLocalActivity(action: string, entityType: string, entityId: string, details: Record<string, unknown> = {}) {
+  const now = timestamp();
+  const record = {
+    id: newId(), action, entity_type: entityType, entity_id: entityId, details,
+    created_at: now, createdAt: now, updatedAt: now,
+  };
+  await getLocalDatabase().activity.add(record);
+  return record;
+}
+export async function listLocalActivity(options: { entityType?: string; days?: number; limit?: number } = {}) {
+  const rows = await getLocalDatabase().activity.toArray();
+  const cutoff = options.days ? Date.now() - options.days * 86400000 : null;
+  return rows
+    .filter(row => !row.deletedAt)
+    .filter(row => !options.entityType || row.entity_type === options.entityType)
+    .filter(row => cutoff === null || Date.parse(row.created_at) >= cutoff)
+    .sort((a, b) => b.created_at.localeCompare(a.created_at))
+    .slice(0, Math.min(Math.max(options.limit ?? 500, 1), 500));
+}
+export async function listLocalBudgets(includeDeleted = false) {
+  return new LocalRepository(getLocalDatabase().budgets).list(includeDeleted);
+}
+export async function saveLocalBudget(input: BudgetInput) {
+  const { id, ...rest } = input;
+  const row = await new LocalRepository(getLocalDatabase().budgets).put({ id: id || newId(), ...rest });
+  await recordLocalActivity("budget.created", "budget", row.id, { name: row.name });
+  return row;
+}
+export async function updateLocalBudget(id: string, patch: Partial<Omit<import("./local-database").BudgetRecord, "id" | "createdAt" | "updatedAt">>) {
+  const row = await new LocalRepository(getLocalDatabase().budgets).update(id, patch);
+  await recordLocalActivity("budget.updated", "budget", row.id, { name: row.name });
+  return row;
+}
+export async function removeLocalBudget(id: string) {
+  const row = await getLocalDatabase().budgets.get(id);
+  await new LocalRepository(getLocalDatabase().budgets).remove(id);
+  if (row && !row.deletedAt) await recordLocalActivity("budget.deleted", "budget", id, { name: row.name });
+}
+export async function listLocalGoals(includeDeleted = false) {
+  return new LocalRepository(getLocalDatabase().goals).list(includeDeleted);
+}
+export async function saveLocalGoal(input: GoalInput) {
+  const { id, ...rest } = input;
+  const row = await new LocalRepository(getLocalDatabase().goals).put({ id: id || newId(), ...rest });
+  await recordLocalActivity("goal.created", "goal", row.id, { name: row.name });
+  return row;
+}
+export async function updateLocalGoal(id: string, patch: Partial<Omit<import("./local-database").GoalRecord, "id" | "createdAt" | "updatedAt">>) {
+  const row = await new LocalRepository(getLocalDatabase().goals).update(id, patch);
+  await recordLocalActivity("goal.updated", "goal", row.id, { name: row.name });
+  return row;
+}
+export async function removeLocalGoal(id: string) {
+  const row = await getLocalDatabase().goals.get(id);
+  await new LocalRepository(getLocalDatabase().goals).remove(id);
+  if (row && !row.deletedAt) await recordLocalActivity("goal.deleted", "goal", id, { name: row.name });
+}

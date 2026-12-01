@@ -1,0 +1,217 @@
+"use client";
+
+import { ChangeEvent, useEffect, useState } from "react";
+import {
+  Alert, Box, Button, CircularProgress, MenuItem, Paper, Stack,
+  TextField, ToggleButton, ToggleButtonGroup, Typography,
+} from "@mui/material";
+import { DownloadRounded, FileUploadRounded, PaletteRounded, SettingsRounded } from "@mui/icons-material";
+import { getLocalDatabase, listLocalAccounts, listLocalTransactions, recordLocalActivity, saveLocalTransaction } from "@/database";
+import { useThemeMode } from "@/components/theme-provider";
+
+const currencies = [
+  { code: "PHP", name: "Philippine Peso" }, { code: "USD", name: "US Dollar" },
+  { code: "EUR", name: "Euro" }, { code: "GBP", name: "British Pound" },
+  { code: "JPY", name: "Japanese Yen" }, { code: "SGD", name: "Singapore Dollar" },
+  { code: "AUD", name: "Australian Dollar" }, { code: "CAD", name: "Canadian Dollar" },
+  { code: "NZD", name: "New Zealand Dollar" }, { code: "AED", name: "UAE Dirham" },
+  { code: "INR", name: "Indian Rupee" },
+];
+
+function csvEscape(value: unknown) {
+  const text = value == null ? "" : String(value);
+  return /[",\r\n]/.test(text) ? '"' + text.replace(/"/g, '""') + '"' : text;
+}
+function parseCsv(text: string): string[][] {
+  const rows: string[][] = [];
+  let row: string[] = [], field = "", quoted = false;
+  for (let i = 0; i < text.length; i++) {
+    const char = text[i];
+    if (quoted) {
+      if (char === '"' && text[i + 1] === '"') { field += '"'; i++; }
+      else if (char === '"') quoted = false;
+      else field += char;
+    } else if (char === '"' && field.length === 0) quoted = true;
+    else if (char === ",") { row.push(field); field = ""; }
+    else if (char === "\n") { row.push(field.replace(/\r$/, "")); rows.push(row); row = []; field = ""; }
+    else field += char;
+  }
+  if (field.length || row.length) { row.push(field.replace(/\r$/, "")); rows.push(row); }
+  return rows.filter(values => values.some(value => value.trim() !== ""));
+}
+function validDate(value: string) {
+  const input = value.trim();
+  let match = input.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
+  let year: number, month: number, day: number;
+  if (match) {
+    year = Number(match[1]); month = Number(match[2]); day = Number(match[3]);
+  } else {
+    match = input.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/);
+    if (!match) return null;
+    const first = Number(match[1]), second = Number(match[2]);
+    month = first > 12 ? second : first; day = first > 12 ? first : second; year = Number(match[3]);
+  }
+  const date = new Date(Date.UTC(year!, month! - 1, day!));
+  return date.getUTCFullYear() === year && date.getUTCMonth() === month! - 1 && date.getUTCDate() === day!
+    ? date.toISOString().slice(0, 10) : null;
+}
+function download(filename: string, text: string, type: string) {
+  const url = URL.createObjectURL(new Blob([text], { type }));
+  const link = document.createElement("a");
+  link.href = url; link.download = filename; link.click();
+  URL.revokeObjectURL(url);
+}
+
+export function LocalSettingsManager() {
+  const { preference, setPreference } = useThemeMode();
+  const [currency, setCurrency] = useState("PHP");
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [importing, setImporting] = useState(false);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    void getLocalDatabase().settings.get("defaultCurrency").then(setting => {
+      if (active && typeof setting?.value === "string") setCurrency(setting.value);
+    }).catch(cause => {
+      if (active) setError(cause instanceof Error ? cause.message : "Unable to load settings.");
+    }).finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, []);
+
+  async function saveCurrency(value: string) {
+    setCurrency(value); setSaving(true); setError(""); setNotice("");
+    try {
+      const now = new Date().toISOString();
+      await getLocalDatabase().settings.put({ id: "defaultCurrency", key: "defaultCurrency", value, createdAt: now, updatedAt: now });
+      setNotice("Default currency saved on this device.");
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Unable to save currency.");
+    } finally { setSaving(false); }
+  }
+
+  async function exportTransactions() {
+    setError(""); setNotice("");
+    try {
+      const [accounts, transactions] = await Promise.all([listLocalAccounts(), listLocalTransactions()]);
+      const accountById = new Map(accounts.map(account => [account.id, account]));
+      const headers = ["account_name", "currency", "transaction_type", "amount", "category", "description", "transaction_date"];
+      const rows = transactions.map(item => ({
+        account_name: accountById.get(item.account_id)?.name ?? "",
+        currency: accountById.get(item.account_id)?.currency ?? "",
+        transaction_type: item.transaction_type, amount: Number(item.amount).toFixed(2),
+        category: item.category ?? "", description: item.description ?? "",
+        transaction_date: item.transaction_date,
+      }));
+      const csv = "\uFEFF" + [headers.join(","), ...rows.map(row => headers.map(key => csvEscape(row[key as keyof typeof row])).join(","))].join("\r\n");
+      download("budgetnest-transactions-" + new Date().toISOString().slice(0, 10) + ".csv", csv, "text/csv;charset=utf-8");
+      setNotice("Transaction CSV exported.");
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "Unable to export transactions."); }
+  }
+
+  async function importTransactions(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0]; event.target.value = "";
+    if (!file) return;
+    setImporting(true); setError(""); setNotice("");
+    try {
+      if (file.size > 5 * 1024 * 1024) throw new Error("Choose a CSV file smaller than 5 MB.");
+      const parsed = parseCsv((await file.text()).replace(/^\uFEFF/, ""));
+      if (parsed.length < 2) throw new Error("The CSV does not contain transaction rows.");
+      const headers = parsed[0].map(value => value.trim().toLowerCase());
+      const required = ["account_name", "currency", "transaction_type", "amount", "category", "description", "transaction_date"];
+      const missing = required.filter(key => !headers.includes(key));
+      if (missing.length) throw new Error("Missing CSV columns: " + missing.join(", "));
+      if (parsed.length > 5001) throw new Error("Import is limited to 5,000 rows.");
+      const column = (row: string[], key: string) => row[headers.indexOf(key)]?.trim() ?? "";
+      const accounts = await listLocalAccounts();
+      const existing = await listLocalTransactions();
+      const candidates = parsed.slice(1).map((row, index) => {
+        const accountName = column(row, "account_name");
+        const accountCurrency = column(row, "currency").toUpperCase();
+        const account = accounts.find(item => item.name.trim().toLowerCase() === accountName.toLowerCase() && item.currency.toUpperCase() === accountCurrency && !item.is_archived);
+        const type = column(row, "transaction_type").toLowerCase();
+        const amount = Number(column(row, "amount"));
+        const date = validDate(column(row, "transaction_date"));
+        if (!account) throw new Error("CSV row " + (index + 2) + ": no active account matches " + accountName + " (" + accountCurrency + ").");
+        if (type !== "income" && type !== "expense" && type !== "transfer") throw new Error("CSV row " + (index + 2) + ": invalid transaction type.");
+        if (!Number.isFinite(amount) || amount <= 0) throw new Error("CSV row " + (index + 2) + ": amount must be greater than zero.");
+        if (!date) throw new Error("CSV row " + (index + 2) + ": invalid transaction date.");
+        return { account_id: account.id, transaction_type: type as "income" | "expense" | "transfer", amount, category: column(row, "category") || null, description: column(row, "description") || null, transaction_date: date, transfer_group_id: null, transfer_direction: null as "in" | "out" | null };
+      });
+      const seen = new Set(existing.map(item => JSON.stringify([
+        item.account_id, item.transaction_type, Number(item.amount), item.transaction_date, item.category, item.description,
+      ])));
+      const unique = candidates.filter(candidate => {
+        const key = JSON.stringify([
+          candidate.account_id, candidate.transaction_type, candidate.amount, candidate.transaction_date,
+          candidate.category, candidate.description,
+        ]);
+        if (seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      });
+      const db = getLocalDatabase();
+      await db.transaction("rw", db.transactions, async () => {
+        for (const item of unique) await saveLocalTransaction(item);
+      });
+      await recordLocalActivity("data.transactions_imported", "transaction", "csv-import", { imported: unique.length, skipped_duplicates: candidates.length - unique.length, source_file: file.name });
+      setNotice("Imported " + unique.length + " transaction(s); skipped " + (candidates.length - unique.length) + " duplicate(s).");
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "Unable to import transactions."); }
+    finally { setImporting(false); }
+  }
+
+  return (
+    <Stack spacing={3}>
+      <Box>
+        <Typography variant="h4" fontWeight={700} letterSpacing={-0.8}>Settings</Typography>
+        <Typography color="text.secondary" sx={{ mt: 0.7 }}>Manage preferences and data stored on this device.</Typography>
+      </Box>
+      {error && <Alert severity="error" onClose={() => setError("")}>{error}</Alert>}
+      {notice && <Alert severity="success" onClose={() => setNotice("")}>{notice}</Alert>}
+      <Paper variant="outlined" sx={{ p: { xs: 2, sm: 3 }, borderRadius: 1.5 }}>
+        <Stack spacing={2}>
+          <Stack direction="row" spacing={1.2} alignItems="center">
+            <SettingsRounded color="primary" />
+            <Typography variant="h6" fontWeight={700}>General preferences</Typography>
+          </Stack>
+          <TextField select label="Default currency" value={currency} onChange={event => void saveCurrency(event.target.value)} disabled={loading || saving} helperText="Used as the default currency when creating new accounts. Existing account currencies are not changed." sx={{ maxWidth: 420 }}>
+            {currencies.map(item => <MenuItem key={item.code} value={item.code}>{item.code} — {item.name}</MenuItem>)}
+          </TextField>
+          {loading && <CircularProgress size={20} />}
+        </Stack>
+      </Paper>
+      <Paper variant="outlined" sx={{ p: { xs: 2, sm: 3 }, borderRadius: 1.5 }}>
+        <Stack spacing={2}>
+          <Stack direction="row" spacing={1.2} alignItems="center">
+            <PaletteRounded color="primary" />
+            <Typography variant="h6" fontWeight={700}>Appearance</Typography>
+          </Stack>
+          <Typography variant="body2" color="text.secondary">Choose how BudgetNest looks on this device.</Typography>
+          <ToggleButtonGroup exclusive value={preference} onChange={(_, value) => { if (value) setPreference(value); }} size="small" sx={{ alignSelf: "flex-start", flexWrap: "wrap" }}>
+            <ToggleButton value="light">Light</ToggleButton>
+            <ToggleButton value="dark">Dark</ToggleButton>
+            <ToggleButton value="system">System</ToggleButton>
+          </ToggleButtonGroup>
+        </Stack>
+      </Paper>
+      <Paper variant="outlined" sx={{ p: { xs: 2, sm: 3 }, borderRadius: 1.5 }}>
+        <Stack spacing={2}>
+          <Box>
+            <Typography variant="h6" fontWeight={700}>Transaction data</Typography>
+            <Typography variant="body2" color="text.secondary">Import or export transaction records as CSV. Imported rows are validated and duplicate records are skipped.</Typography>
+          </Box>
+          <Stack direction={{ xs: "column", sm: "row" }} spacing={1.2}>
+            <Button variant="outlined" startIcon={<DownloadRounded />} onClick={() => void exportTransactions()}>Export transactions</Button>
+            <Button variant="contained" component="label" startIcon={importing ? <CircularProgress size={16} color="inherit" /> : <FileUploadRounded />} disabled={importing}>
+              {importing ? "Importing…" : "Import CSV"}
+              <input hidden type="file" accept=".csv,text/csv" onChange={event => void importTransactions(event)} />
+            </Button>
+          </Stack>
+        </Stack>
+      </Paper>
+      <Alert severity="info">BudgetNest stores financial data locally in this browser. Encrypted Google Drive backup and synchronization are handled separately from the local database.</Alert>
+    </Stack>
+  );
+}
