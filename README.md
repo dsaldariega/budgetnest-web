@@ -220,3 +220,14 @@ The project is under active development. Features, behavior, and availability ma
 - [Node.js](https://nodejs.org/) and [Express](https://expressjs.com/) for the backend foundation.
 - [Supabase](https://supabase.com/) for database and authentication services.
 - [Vercel](https://vercel.com/) for application deployment.
+
+## Approved architecture direction
+
+BudgetNest is moving toward local-first storage on both platforms: SQLite on mobile and IndexedDB (Dexie) on web. Optional Google Drive will provide user-owned encrypted backup and synchronization only; it will not be the financial database. No BudgetNest account will be required for ordinary local use.
+
+**Migration status:** this is the approved target, not yet the current web implementation. The web app still uses Supabase and the Express API until data migration, local repositories, parity tests, and rollback are complete. Do not remove existing Supabase migrations or production data as part of routine cleanup.
+
+See:
+- [Target architecture](docs/architecture/target-architecture.md)
+- [Web migration and cleanup plan](docs/architecture/migration-plan.md)
+- [Existing web app audit](docs/architecture/web-app-audit.md)
