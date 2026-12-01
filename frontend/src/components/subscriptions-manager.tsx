@@ -13,7 +13,9 @@ import {
   TextField, Tooltip, Typography,
 } from "@mui/material";
 import { apiRequest } from "@/lib/api";
+import { ensureLocalSubscriptions, listLocalAccounts, listLocalSubscriptions, listLocalSubscriptionPayments, saveLocalSubscription, updateLocalSubscription, removeLocalSubscription, saveLocalSubscriptionPayment, removeLocalSubscriptionPayment } from "@/database";
 import { SuccessToast } from "@/components/success-toast";
+import { addSubscriptionBillingPeriod } from "@/domain/subscription";
 
 type Frequency = "weekly" | "monthly" | "quarterly" | "yearly";
 type Account = { id: string; name: string; currency: string; is_archived: boolean };
@@ -50,18 +52,6 @@ function money(amount: number, currency: string) {
 function dateLabel(value: string) {
   const [y, m, d] = value.split("-").map(Number);
   return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString("en-PH", { year: "numeric", month: "short", day: "numeric", timeZone: "UTC" });
-}
-function addBillingPeriod(value: string, frequency: Frequency) {
-  const [year, month, day] = value.split("-").map(Number);
-  const date = new Date(Date.UTC(year, month - 1, day));
-  if (frequency === "weekly") date.setUTCDate(date.getUTCDate() + 7);
-  else {
-    const months = frequency === "monthly" ? 1 : frequency === "quarterly" ? 3 : 12;
-    const targetMonth = date.getUTCMonth() + months;
-    const lastDay = new Date(Date.UTC(date.getUTCFullYear(), targetMonth + 1, 0)).getUTCDate();
-    date.setUTCDate(1); date.setUTCMonth(targetMonth); date.setUTCDate(Math.min(day, lastDay));
-  }
-  return date.toISOString().slice(0, 10);
 }
 function daysUntil(value: string) {
   const [y, m, d] = value.split("-").map(Number);
@@ -160,11 +150,12 @@ export function SubscriptionsManager() {
     const { signal } = controller;
     setLoading(true); setError("");
     try {
-      const data = await apiRequest<{ accounts: Account[]; subscriptions: Subscription[]; payments: Payment[] }>("/subscriptions", { signal });
+      await ensureLocalSubscriptions(async () => apiRequest<{ accounts: Account[]; subscriptions: Subscription[]; payments: Payment[] }>("/subscriptions", { signal }));
       if (signal.aborted) return;
-      setAccounts(data.accounts ?? []);
-      setSubscriptions(data.subscriptions ?? []);
-      setPayments(data.payments ?? []);
+      const [localAccounts, localSubscriptions, localPayments] = await Promise.all([listLocalAccounts(), listLocalSubscriptions(), listLocalSubscriptionPayments()]);
+      setAccounts(localAccounts.map(a => ({id:a.id,name:a.name,currency:a.currency,is_archived:a.is_archived})));
+      setSubscriptions(localSubscriptions.map(s => ({...s,created_at:s.createdAt})) as Subscription[]);
+      setPayments(localPayments.map(p => ({...p,created_at:p.createdAt})) as Payment[]);
     } catch (cause) {
       if (!signal.aborted) setError(cause instanceof Error ? cause.message : "Unable to load subscriptions.");
     } finally {
@@ -206,9 +197,9 @@ export function SubscriptionsManager() {
     };
     try {
       if (editing) {
-        await apiRequest(`/subscriptions/${editing.id}`, { method: "PUT", body: JSON.stringify(payload) });
+        await updateLocalSubscription(editing.id,payload);
       } else {
-        await apiRequest("/subscriptions", { method: "POST", body: JSON.stringify(payload) });
+        await saveLocalSubscription({...payload,user_id:"local"});
       }
       setDialogOpen(false);
       setNotice(editing ? "Subscription updated." : "Subscription added.");
@@ -223,7 +214,7 @@ export function SubscriptionsManager() {
     if (!deleteTarget) return;
     setSaving(true); setError("");
     try {
-      await apiRequest(`/subscriptions/${deleteTarget.id}`, { method: "DELETE" });
+      await removeLocalSubscription(deleteTarget.id);
       setDeleteTarget(null);
       setNotice("Subscription and its payment history deleted.");
       await loadData();
@@ -236,9 +227,7 @@ export function SubscriptionsManager() {
   async function setActive(subscription: Subscription, is_active: boolean) {
     setMenu(null); setError("");
     try {
-      await apiRequest(`/subscriptions/${subscription.id}/status`, {
-        method: "PATCH", body: JSON.stringify({ is_active }),
-      });
+      await updateLocalSubscription(subscription.id,{is_active});
       setNotice(is_active ? "Subscription resumed." : "Subscription paused.");
       await loadData();
     } catch (cause) {
@@ -258,10 +247,7 @@ export function SubscriptionsManager() {
     }
     setSaving(true); setError("");
     try {
-      await apiRequest(`/subscriptions/${paymentTarget.id}/payments`, {
-        method: "POST",
-        body: JSON.stringify({ amount, paid_date: paymentDate, notes: paymentNotes.trim() || null }),
-      });
+      await saveLocalSubscriptionPayment(paymentTarget.id,{user_id:"local",amount,paid_date:paymentDate,notes:paymentNotes.trim()||null});
       setPaymentTarget(null);
       setNotice("Payment recorded. Next billing date updated.");
       await loadData();
@@ -276,11 +262,8 @@ export function SubscriptionsManager() {
     if (!historyTarget) return;
     setSaving(true); setError("");
     try {
-      const result = await apiRequest<{ message: string }>(
-        `/subscriptions/${historyTarget.id}/payments/${payment.id}`,
-        { method: "DELETE" },
-      );
-      setNotice(result.message);
+      await removeLocalSubscriptionPayment(historyTarget.id,payment.id);
+      setNotice("Payment history deleted. The next billing date was restored when it was the immediately preceding billing cycle.");
       await loadData();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Unable to delete payment history.");
