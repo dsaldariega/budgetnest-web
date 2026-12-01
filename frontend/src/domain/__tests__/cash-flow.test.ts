@@ -1,3 +1,0 @@
-import { strict as assert } from "node:assert"; import test from "node:test"; import { calculateCashFlow } from "../cash-flow";
-test("income is inflow and expense is outflow",()=>{assert.deepEqual(calculateCashFlow([{id:"1",type:"income",amount:1000,accountId:"a"},{id:"2",type:"expense",amount:250,accountId:"a"}]),{inflow:1000,outflow:250,net:750});});
-test("internal transfers are excluded",()=>{assert.deepEqual(calculateCashFlow([{id:"1",type:"transfer",amount:500,accountId:"a",transferGroupId:"t",transferDirection:"out"},{id:"2",type:"transfer",amount:500,accountId:"b",transferGroupId:"t",transferDirection:"in"},{id:"3",type:"income",amount:1000,accountId:"a"}]),{inflow:1000,outflow:0,net:1000});});

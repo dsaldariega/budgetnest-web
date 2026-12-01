@@ -1,3 +1,0 @@
-export type BillingFrequency="weekly"|"monthly"|"quarterly"|"yearly";
-export function addBillingPeriod(value:string,frequency:BillingFrequency):string { const date=new Date(value+"T00:00:00Z"); if(Number.isNaN(date.getTime()))throw new Error("Invalid date: "+value); if(frequency==="weekly")date.setUTCDate(date.getUTCDate()+7); else date.setUTCMonth(date.getUTCMonth()+(frequency==="monthly"?1:frequency==="quarterly"?3:12)); return date.toISOString().slice(0,10); }
-export function daysBetween(start:string,end:string):number { const a=new Date(start+"T00:00:00Z").getTime(),b=new Date(end+"T00:00:00Z").getTime(); if(!Number.isFinite(a)||!Number.isFinite(b))throw new Error("Invalid date."); return Math.round((b-a)/86400000); }

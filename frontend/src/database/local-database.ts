@@ -1,6 +1,4 @@
-import Dexie, { type Table } from "dexie";
-export interface LocalRecord { id: string; createdAt: string; updatedAt: string; deletedAt?: string; }
-export type AccountType = "cash" | "bank" | "e_wallet" | "credit" | "investment" | "other";
+
 export interface AccountRecord extends LocalRecord { name: string; account_type: AccountType; currency: string; opening_balance: number; is_archived: boolean; }
 export type TransactionType = "income" | "expense" | "transfer";
 export type TransferDirection = "in" | "out";
@@ -9,7 +7,7 @@ export interface SyncChange extends LocalRecord { entityType: string; entityId: 
 export interface SyncConflict extends LocalRecord { conflictId: string; entityType: string; entityId: string; localChangeId: string; remoteChangeId: string; status: "pending" | "resolved" | "dismissed"; resolution?: "keep-local" | "keep-remote" | "keep-both" | "manual"; }
 export interface AppSetting extends LocalRecord { key: string; value: unknown; }
 class BudgetNestDatabase extends Dexie {
- accounts!: Table<AccountRecord, string>; transactions!: Table<TransactionRecord, string>; budgets!: Table<LocalRecord, string>; goals!: Table<LocalRecord, string>; loans!: Table<LocalRecord, string>; loanPayments!: Table<LocalRecord, string>; subscriptions!: Table<LocalRecord, string>; subscriptionPayments!: Table<LocalRecord, string>; activity!: Table<LocalRecord, string>; settings!: Table<AppSetting, string>; syncChanges!: Table<SyncChange, string>; syncConflicts!: Table<SyncConflict, string>;
+ accounts!: Table<AccountRecord, string>; transactions!: Table<TransactionRecord, string>; budgets!: Table<BudgetRecord, string>; goals!: Table<GoalRecord, string>; loans!: Table<LocalRecord, string>; loanPayments!: Table<LocalRecord, string>; subscriptions!: Table<LocalRecord, string>; subscriptionPayments!: Table<LocalRecord, string>; activity!: Table<LocalRecord, string>; settings!: Table<AppSetting, string>; syncChanges!: Table<SyncChange, string>; syncConflicts!: Table<SyncConflict, string>;
  constructor() { super("BudgetNest"); this.version(2).stores({ accounts: "&id, updatedAt, deletedAt", transactions: "&id, updatedAt, deletedAt, transaction_date, account_id, transfer_group_id", budgets: "&id, updatedAt, deletedAt, period", goals: "&id, updatedAt, deletedAt, status", loans: "&id, updatedAt, deletedAt, status, memberAccountId", loanPayments: "&id, updatedAt, deletedAt, loanId, paymentDate", subscriptions: "&id, updatedAt, deletedAt, status, nextBillingDate", subscriptionPayments: "&id, updatedAt, deletedAt, subscriptionId, paymentDate", activity: "&id, updatedAt, entityType, entityId", settings: "&id, &key, updatedAt", syncChanges: "&id, &changeId, entityType, entityId, operation, syncedAt, updatedAt", syncConflicts: "&id, &conflictId, entityType, entityId, status, updatedAt" }); }
 }
 let database: BudgetNestDatabase | undefined;
