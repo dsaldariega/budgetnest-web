@@ -12,6 +12,7 @@ import {
   TextField, Tooltip, Typography,
 } from "@mui/material";
 import { apiRequest } from "@/lib/api";
+import { ensureLocalLoans, listLocalAccounts, listLocalLoans, listLocalLoanPayments, saveLocalLoan, updateLocalLoan, removeLocalLoan, saveLocalLoanPayment, removeLocalLoanPayment } from "@/database";
 import { SuccessToast } from "@/components/success-toast";
 
 type Status = "active" | "paid" | "paused";
@@ -259,9 +260,12 @@ export function LoansManager() {
     const { signal } = controller;
     setLoading(true); setError("");
     try {
-      const data = await apiRequest<{ accounts: Account[]; loans: Loan[]; payments: Payment[] }>("/loans", { signal });
+      await ensureLocalLoans(async () => apiRequest<{ accounts: Account[]; loans: Loan[]; payments: Payment[] }>("/loans", { signal }));
       if (signal.aborted) return;
-      setAccounts(data.accounts); setLoans(data.loans); setPayments(data.payments);
+      const [localAccounts, localLoans, localPayments] = await Promise.all([listLocalAccounts(), listLocalLoans(), listLocalLoanPayments()]);
+      setAccounts(localAccounts.map(a => ({ id:a.id, name:a.name, currency:a.currency, is_archived:a.is_archived })));
+      setLoans(localLoans.map(l => ({ ...l, created_at:l.createdAt })) as Loan[]);
+      setPayments(localPayments.map(p => ({ ...p, created_at:p.createdAt })) as Payment[]);
     } catch (cause) {
       if (!signal.aborted) setError(cause instanceof Error ? cause.message : "Unable to load loans.");
     } finally { if (!signal.aborted) setLoading(false); }
@@ -289,9 +293,12 @@ export function LoansManager() {
       due_date: calculateDueDate(value.start_date, Number(value.term_months)), notes: value.notes.trim() || null, status: value.status,
     };
     try {
-      await apiRequest<{ loan: Loan }>(editing ? `/loans/${editing.id}` : "/loans", {
-        method: editing ? "PUT" : "POST", body: JSON.stringify(payload),
-      });
+      if (editing) {
+        const existingPayments=payments.filter(p=>p.loan_id===editing.id);
+        const termsChanged=Number(editing.principal_amount)!==payload.principal_amount||Number(editing.monthly_interest_rate)!==payload.monthly_interest_rate||Number(editing.term_months)!==payload.term_months||editing.start_date!==payload.start_date||(editing.interest_type??"reducing_balance")!==payload.interest_type;
+        if(existingPayments.length>0&&termsChanged) throw new Error("Loan calculation details cannot be changed after repayments have been recorded. Keep the original terms or create a separate loan record.");
+        await updateLocalLoan(editing.id,payload);
+      } else await saveLocalLoan({...payload,user_id:"local"});
       setLoanDialog(false); setNotice(editing ? "Loan updated." : "Loan created."); await loadData();
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Unable to save loan."); }
     finally { setSaving(false); }
@@ -300,10 +307,7 @@ export function LoansManager() {
     if (!paymentLoan) return;
     setSaving(true); setError("");
     try {
-      await apiRequest<{ payment: Payment }>(`/loans/${paymentLoan.id}/payments`, {
-        method: "POST",
-        body: JSON.stringify({ amount: Number(value.amount), payment_date: value.payment_date, notes: value.notes.trim() || null }),
-      });
+      await saveLocalLoanPayment(paymentLoan.id,{user_id:"local",amount:Number(value.amount),payment_date:value.payment_date,notes:value.notes.trim()||null});
       setPaymentDialog(false); setPaymentLoan(null); setNotice("Loan payment recorded and allocated automatically."); await loadData();
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Unable to record loan payment."); }
     finally { setSaving(false); }
@@ -312,7 +316,7 @@ export function LoansManager() {
     if (!deleteTarget) return;
     setSaving(true); setError("");
     try {
-      await apiRequest<void>(`/loans/${deleteTarget.id}`, { method: "DELETE" });
+      await removeLocalLoan(deleteTarget.id);
       setDeleteTarget(null); setNotice("Loan and its repayment history deleted."); await loadData();
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Unable to delete loan."); }
     finally { setSaving(false); }
@@ -322,7 +326,7 @@ export function LoansManager() {
     const payment = paymentDeleteTarget;
     setSaving(true); setError("");
     try {
-      await apiRequest<void>(`/loans/${payment.loan_id}/payments/${payment.id}`, { method: "DELETE" });
+      await removeLocalLoanPayment(payment.loan_id,payment.id);
       setPaymentDeleteTarget(null); setNotice("Payment deleted and subsequent automatic allocations recalculated."); await loadData();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Unable to delete payment.");
@@ -332,9 +336,7 @@ export function LoansManager() {
   async function setStatus(loan: Loan, status: Status) {
     setMenu(null); setError("");
     try {
-      await apiRequest<{ loan: Loan }>(`/loans/${loan.id}/status`, {
-        method: "PATCH", body: JSON.stringify({ status }),
-      });
+      await updateLocalLoan(loan.id,{status});
       setNotice(status === "paid" ? "Loan marked as paid." : status === "paused" ? "Loan paused." : "Loan resumed.");
       await loadData();
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Unable to update loan status."); }
