@@ -61,3 +61,18 @@ Safe cleanup is limited to confirmed unused code after import/call-site analysis
 - tests, fixtures, assets, or docs merely because a folder appears old.
 
 Generated node_modules, .next, Expo export directories, and local environment files remain ignored runtime/build artifacts, not source files to commit.
+
+
+## Migration execution status
+
+### Phase 1 — Web local persistence foundation (started)
+- [x] Add Dexie as the IndexedDB adapter for the web application.
+- [x] Define a versioned local database with tables for current financial entities.
+- [x] Define common record metadata, sync change journal, tombstones, and conflict records.
+- [x] Establish domain/, database/, and features/ ownership boundaries.
+- [x] Add feature repositories and transactional use cases for accounts and transactions.
+- [ ] Add import/export migration from the current guest/API data contracts.
+- [x] Switch Accounts and Transactions UI workflows to local repositories after one-time remote hydration.
+- [ ] Verify financial parity before retiring backend routes.
+
+The database foundation is intentionally not wired into the UI yet. Existing API and Supabase behavior remains the compatibility path until each feature has a tested local replacement and a verified data migration.

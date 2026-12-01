@@ -40,6 +40,7 @@ import {
   Typography,
 } from "@mui/material";
 import { apiRequest } from "@/lib/api";
+import { ensureLocalFinancialData, listLocalAccounts, listLocalTransactions, saveLocalAccount, updateLocalAccount, removeLocalAccount, getLocalDatabase } from "@/database";
 import { SuccessToast } from "@/components/success-toast";
 
 type AccountType =
@@ -259,13 +260,11 @@ export function AccountsManager() {
     setLoading(true);
     setError("");
     try {
-      const result = await apiRequest<{
-        accounts: Account[];
-        transactions: BalanceTransaction[];
-      }>("/accounts", { signal });
+      await ensureLocalFinancialData(async () => apiRequest<{ accounts: Account[]; transactions: BalanceTransaction[]; defaultCurrency?: string }>("/accounts", { signal }));
       if (signal.aborted) return;
-      setAccounts(result.accounts);
-      setTransactions(result.transactions);
+      const [localAccounts, localTransactions] = await Promise.all([listLocalAccounts(), listLocalTransactions()]);
+      setAccounts(localAccounts.map((a) => ({ ...a, created_at: a.createdAt })) as Account[]);
+      setTransactions(localTransactions.map((t) => ({ account_id: t.account_id, transaction_type: t.transaction_type, amount: t.amount, transfer_direction: t.transfer_direction })) as BalanceTransaction[]);
     } catch (loadError) {
       if (!signal.aborted) setError(
         loadError instanceof Error
@@ -312,15 +311,10 @@ export function AccountsManager() {
 
     try {
       if (editingAccount) {
-        await apiRequest(`/accounts/${encodeURIComponent(editingAccount.id)}`, {
-          method: "PUT",
-          body: JSON.stringify(payload),
-        });
+        await updateLocalAccount(editingAccount.id, payload);
       } else {
-        await apiRequest("/accounts", {
-          method: "POST",
-          body: JSON.stringify(payload),
-        });
+        const settings = await getLocalDatabase().settings.get("defaultCurrency");
+        await saveLocalAccount({ ...payload, currency: String(settings?.value ?? "PHP"), is_archived: false });
       }
 
       setDialogOpen(false);
@@ -340,10 +334,7 @@ export function AccountsManager() {
   async function toggleArchive(account: Account) {
     setActiveMenu(null);
     try {
-      await apiRequest(`/accounts/${encodeURIComponent(account.id)}/archive`, {
-        method: "PATCH",
-        body: JSON.stringify({ archived: !account.is_archived }),
-      });
+      await updateLocalAccount(account.id, { is_archived: !account.is_archived });
       setNotice(
         account.is_archived ? "Account restored." : "Account archived.",
       );

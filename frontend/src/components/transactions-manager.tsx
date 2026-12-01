@@ -46,6 +46,7 @@ import {
   Typography,
 } from "@mui/material";
 import { apiRequest } from "@/lib/api";
+import { ensureLocalFinancialData, listLocalAccounts, listLocalTransactions, saveLocalTransaction, saveLocalTransfer, updateLocalTransaction, removeLocalTransaction } from "@/database";
 import { SuccessToast } from "@/components/success-toast";
 
 type TransactionType = "income" | "expense" | "transfer";
@@ -392,13 +393,11 @@ export function TransactionsManager() {
     setLoading(true);
     setError("");
     try {
-      const result = await apiRequest<{
-        accounts: Account[];
-        transactions: Transaction[];
-      }>("/transactions", { signal });
+      await ensureLocalFinancialData(async () => apiRequest<{ accounts: Account[]; transactions: Transaction[] }>("/transactions", { signal }));
       if (signal.aborted) return;
-      setAccounts(result.accounts ?? []);
-      setTransactions(result.transactions ?? []);
+      const [localAccounts, localTransactions] = await Promise.all([listLocalAccounts(), listLocalTransactions()]);
+      setAccounts(localAccounts.map((a) => ({ ...a, created_at: a.createdAt })) as Account[]);
+      setTransactions(localTransactions.map((t) => ({ ...t, created_at: t.createdAt, user_id: "local" })) as Transaction[]);
     } catch (loadError) {
       if (!signal.aborted) setError(
         loadError instanceof Error
@@ -482,31 +481,11 @@ export function TransactionsManager() {
 
     try {
       if (editing) {
-        await apiRequest(`/transactions/${encodeURIComponent(editing.id)}`, {
-          method: "PUT",
-          body: JSON.stringify({
-            ...common,
-            transaction_type: value.transaction_type,
-            category: value.category,
-          }),
-        });
+        await updateLocalTransaction(editing.id, { ...common, transaction_type: value.transaction_type, category: value.category });
       } else if (value.transaction_type === "transfer") {
-        await apiRequest("/transactions/transfer", {
-          method: "POST",
-          body: JSON.stringify({
-            ...common,
-            destination_account_id: destination!.id,
-          }),
-        });
+        await saveLocalTransfer({ ...common, transaction_type: "transfer", category: null, destinationAccountId: destination!.id });
       } else {
-        await apiRequest("/transactions", {
-          method: "POST",
-          body: JSON.stringify({
-            ...common,
-            transaction_type: value.transaction_type,
-            category: value.category,
-          }),
-        });
+        await saveLocalTransaction({ ...common, transaction_type: value.transaction_type, category: value.category, transfer_group_id: null, transfer_direction: null });
       }
 
       setDialogOpen(false);
@@ -527,10 +506,7 @@ export function TransactionsManager() {
     setSaving(true);
     setError("");
     try {
-      await apiRequest<void>(
-        `/transactions/${encodeURIComponent(deleteTarget.id)}`,
-        { method: "DELETE" },
-      );
+      await removeLocalTransaction(deleteTarget.id);
       setDeleteTarget(null);
       setNotice(
         deleteTarget.transfer_group_id

@@ -1,0 +1,18 @@
+import Dexie, { type Table } from "dexie";
+export interface LocalRecord { id: string; createdAt: string; updatedAt: string; deletedAt?: string; }
+export type AccountType = "cash" | "bank" | "e_wallet" | "credit" | "investment" | "other";
+export interface AccountRecord extends LocalRecord { name: string; account_type: AccountType; currency: string; opening_balance: number; is_archived: boolean; }
+export type TransactionType = "income" | "expense" | "transfer";
+export type TransferDirection = "in" | "out";
+export interface TransactionRecord extends LocalRecord { account_id: string; transaction_type: TransactionType; amount: number; category: string | null; description: string | null; transaction_date: string; transfer_group_id: string | null; transfer_direction: TransferDirection | null; }
+export interface SyncChange extends LocalRecord { entityType: string; entityId: string; operation: "create" | "update" | "delete"; changeId: string; deviceId: string; baseVersion?: number; version: number; payload?: unknown; syncedAt?: string; }
+export interface SyncConflict extends LocalRecord { conflictId: string; entityType: string; entityId: string; localChangeId: string; remoteChangeId: string; status: "pending" | "resolved" | "dismissed"; resolution?: "keep-local" | "keep-remote" | "keep-both" | "manual"; }
+export interface AppSetting extends LocalRecord { key: string; value: unknown; }
+class BudgetNestDatabase extends Dexie {
+ accounts!: Table<AccountRecord, string>; transactions!: Table<TransactionRecord, string>; budgets!: Table<LocalRecord, string>; goals!: Table<LocalRecord, string>; loans!: Table<LocalRecord, string>; loanPayments!: Table<LocalRecord, string>; subscriptions!: Table<LocalRecord, string>; subscriptionPayments!: Table<LocalRecord, string>; activity!: Table<LocalRecord, string>; settings!: Table<AppSetting, string>; syncChanges!: Table<SyncChange, string>; syncConflicts!: Table<SyncConflict, string>;
+ constructor() { super("BudgetNest"); this.version(2).stores({ accounts: "&id, updatedAt, deletedAt", transactions: "&id, updatedAt, deletedAt, transaction_date, account_id, transfer_group_id", budgets: "&id, updatedAt, deletedAt, period", goals: "&id, updatedAt, deletedAt, status", loans: "&id, updatedAt, deletedAt, status, memberAccountId", loanPayments: "&id, updatedAt, deletedAt, loanId, paymentDate", subscriptions: "&id, updatedAt, deletedAt, status, nextBillingDate", subscriptionPayments: "&id, updatedAt, deletedAt, subscriptionId, paymentDate", activity: "&id, updatedAt, entityType, entityId", settings: "&id, &key, updatedAt", syncChanges: "&id, &changeId, entityType, entityId, operation, syncedAt, updatedAt", syncConflicts: "&id, &conflictId, entityType, entityId, status, updatedAt" }); }
+}
+let database: BudgetNestDatabase | undefined;
+/** Lazily create IndexedDB only in a browser context; safe to import during SSR. */
+export function getLocalDatabase(): BudgetNestDatabase { if (typeof window === "undefined") throw new Error("BudgetNest local storage is only available in the browser."); database ??= new BudgetNestDatabase(); return database; }
+export async function closeLocalDatabase(): Promise<void> { if (!database) return; database.close(); database = undefined; }
