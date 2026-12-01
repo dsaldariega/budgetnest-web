@@ -467,14 +467,22 @@ export function BudgetsManager() {
     setLoading(true);
     setError("");
     try {
-      await ensureLocalFinancialData(() => apiRequest("/accounts", { signal }));
-      await ensureLocalBudgets(() => apiRequest("/budgets", { signal }));
+      let migrationWarning = "";
+      if (process.env.NEXT_PUBLIC_API_URL) {
+        try {
+          await ensureLocalFinancialData(() => apiRequest<{ accounts: Array<Record<string, unknown>>; transactions: Array<Record<string, unknown>>; defaultCurrency?: string }>("/accounts", { signal }));
+          await ensureLocalBudgets(() => apiRequest<{ budgets: Array<Record<string, unknown>> }>("/budgets", { signal }));
+        } catch (cause) {
+          migrationWarning = cause instanceof Error ? "Existing cloud data could not be imported yet: " + cause.message : "Existing cloud data could not be imported yet.";
+        }
+      }
       if (signal.aborted) return;
       const [localAccounts, localTransactions, localBudgets] = await Promise.all([
         listLocalAccounts(), listLocalTransactions(), listLocalBudgets(),
       ]);
       setAccounts(localAccounts as Account[]);
       setBudgets(localBudgets.map(row => ({ ...row, created_at: row.createdAt })) as Budget[]);
+      setError(migrationWarning);
       setExpenses(localTransactions
         .filter(row => row.transaction_type === "expense")
         .map(row => ({

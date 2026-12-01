@@ -118,12 +118,20 @@ export function GoalsManager() {
     const { signal } = controller;
     setLoading(true); setError("");
     try {
-      await ensureLocalFinancialData(() => apiRequest("/accounts", { signal }));
-      await ensureLocalGoals(() => apiRequest("/goals", { signal }));
+      let migrationWarning = "";
+      if (process.env.NEXT_PUBLIC_API_URL) {
+        try {
+          await ensureLocalFinancialData(() => apiRequest<{ accounts: Array<Record<string, unknown>>; transactions: Array<Record<string, unknown>>; defaultCurrency?: string }>("/accounts", { signal }));
+          await ensureLocalGoals(() => apiRequest<{ goals: Array<Record<string, unknown>> }>("/goals", { signal }));
+        } catch (cause) {
+          migrationWarning = cause instanceof Error ? "Existing cloud data could not be imported yet: " + cause.message : "Existing cloud data could not be imported yet.";
+        }
+      }
       if (signal.aborted) return;
       const [localAccounts, localGoals] = await Promise.all([listLocalAccounts(), listLocalGoals()]);
       setAccounts(localAccounts as Account[]);
       setGoals(localGoals.map(row => ({ ...row, created_at: row.createdAt })) as Goal[]);
+      setError(migrationWarning);
     } catch (cause) {
       if (!signal.aborted) setError(cause instanceof Error ? cause.message : "Unable to load savings goals.");
     } finally { if (!signal.aborted) setLoading(false); }

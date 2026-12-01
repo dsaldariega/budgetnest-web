@@ -19,7 +19,8 @@ const currencies = [
 ];
 
 function csvEscape(value: unknown) {
-  const text = value == null ? "" : String(value);
+  const raw = value == null ? "" : String(value);
+  const text = /^[=+@-]/.test(raw) ? "'" + raw : raw;
   return /[",\r\n]/.test(text) ? '"' + text.replace(/"/g, '""') + '"' : text;
 }
 function parseCsv(text: string): string[][] {
@@ -86,6 +87,7 @@ export function LocalSettingsManager() {
     try {
       const now = new Date().toISOString();
       await getLocalDatabase().settings.put({ id: "defaultCurrency", key: "defaultCurrency", value, createdAt: now, updatedAt: now });
+      if (typeof window !== "undefined") window.dispatchEvent(new Event("budgetnest:data-changed"));
       setNotice("Default currency saved on this device.");
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Unable to save currency.");
@@ -98,7 +100,7 @@ export function LocalSettingsManager() {
       const [accounts, transactions] = await Promise.all([listLocalAccounts(), listLocalTransactions()]);
       const accountById = new Map(accounts.map(account => [account.id, account]));
       const headers = ["account_name", "currency", "transaction_type", "amount", "category", "description", "transaction_date"];
-      const rows = transactions.map(item => ({
+      const rows = transactions.filter(item => item.transaction_type !== "transfer").map(item => ({
         account_name: accountById.get(item.account_id)?.name ?? "",
         currency: accountById.get(item.account_id)?.currency ?? "",
         transaction_type: item.transaction_type, amount: Number(item.amount).toFixed(2),
@@ -130,12 +132,13 @@ export function LocalSettingsManager() {
       const candidates = parsed.slice(1).map((row, index) => {
         const accountName = column(row, "account_name");
         const accountCurrency = column(row, "currency").toUpperCase();
-        const account = accounts.find(item => item.name.trim().toLowerCase() === accountName.toLowerCase() && item.currency.toUpperCase() === accountCurrency && !item.is_archived);
+        const accountMatches = accounts.filter(item => item.name.trim().toLowerCase() === accountName.toLowerCase() && item.currency.toUpperCase() === accountCurrency && !item.is_archived);
+        const account = accountMatches[0]!;
         const type = column(row, "transaction_type").toLowerCase();
         const amount = Number(column(row, "amount"));
         const date = validDate(column(row, "transaction_date"));
-        if (!account) throw new Error("CSV row " + (index + 2) + ": no active account matches " + accountName + " (" + accountCurrency + ").");
-        if (type !== "income" && type !== "expense" && type !== "transfer") throw new Error("CSV row " + (index + 2) + ": invalid transaction type.");
+        if (accountMatches.length !== 1) throw new Error("CSV row " + (index + 2) + ": expected exactly one active account matching " + accountName + " (" + accountCurrency + ").");
+        if (type !== "income" && type !== "expense") throw new Error("CSV row " + (index + 2) + ": only income and expense rows can be imported; paired transfers must be recreated in BudgetNest.");
         if (!Number.isFinite(amount) || amount <= 0) throw new Error("CSV row " + (index + 2) + ": amount must be greater than zero.");
         if (!date) throw new Error("CSV row " + (index + 2) + ": invalid transaction date.");
         return { account_id: account.id, transaction_type: type as "income" | "expense" | "transfer", amount, category: column(row, "category") || null, description: column(row, "description") || null, transaction_date: date, transfer_group_id: null, transfer_direction: null as "in" | "out" | null };
@@ -154,7 +157,7 @@ export function LocalSettingsManager() {
       });
       const db = getLocalDatabase();
       await db.transaction("rw", db.transactions, async () => {
-        for (const item of unique) await saveLocalTransaction(item);
+        for (const item of unique) await saveLocalTransaction(item, false);
       });
       await recordLocalActivity("data.transactions_imported", "transaction", "csv-import", { imported: unique.length, skipped_duplicates: candidates.length - unique.length, source_file: file.name });
       setNotice("Imported " + unique.length + " transaction(s); skipped " + (candidates.length - unique.length) + " duplicate(s).");
@@ -200,7 +203,7 @@ export function LocalSettingsManager() {
         <Stack spacing={2}>
           <Box>
             <Typography variant="h6" fontWeight={700}>Transaction data</Typography>
-            <Typography variant="body2" color="text.secondary">Import or export transaction records as CSV. Imported rows are validated and duplicate records are skipped.</Typography>
+            <Typography variant="body2" color="text.secondary">Import or export income and expense records as CSV. Imported rows are validated and duplicates are skipped. Transfers are excluded so their paired account movements remain intact.</Typography>
           </Box>
           <Stack direction={{ xs: "column", sm: "row" }} spacing={1.2}>
             <Button variant="outlined" startIcon={<DownloadRounded />} onClick={() => void exportTransactions()}>Export transactions</Button>

@@ -1,7 +1,7 @@
 # BudgetNest Target Architecture
 
 ## Status
-This records the approved target, not a completed migration. Until all phases are verified, the existing web Supabase/API path remains in place.
+The local-first architecture is approved. As of 2026-12-01, the 'dev' branch contains the web IndexedDB foundation and local workflows through Phase 6. Phase 7 encrypted Drive backup/synchronization is still pending, and the rebuilt Phase 6 changes still require local runtime validation. The current branch must not be described as a fully completed local-first product yet.
 
 ## Product decisions
 - Mobile and web are local-first and usable without a BudgetNest account.
@@ -12,6 +12,16 @@ This records the approved target, not a completed migration. Until all phases ar
 - Automatic sync runs when Drive is connected, network access is available, and the app is active. Manual Sync is always available.
 - Local use continues when Drive is disconnected, unavailable, or access is revoked.
 - Both platforms use the same versioned data contract, financial rules, backup envelope, and synchronization protocol.
+
+## Current web implementation
+- Accounts and Transactions use IndexedDB repositories.
+- Loans and Loan Payments use IndexedDB repositories.
+- Subscriptions and Subscription Payments use IndexedDB repositories.
+- Budgets, Goals, Activity, and Settings have been migrated to local IndexedDB workflows.
+- The dashboard reads local financial collections.
+- First-run migration helpers remain available to hydrate existing data from the legacy API.
+- Supabase and Express are retained until migration, auth, feedback, parity, and rollback requirements are verified.
+- Encrypted Drive backup/sync is not yet restored on the current branch.
 
 ## Shared domain
 A framework-independent TypeScript domain package owns money arithmetic using integer minor units, account balance and transfer invariants, income/expense/net cash-flow aggregation, budget periods, goal contributions, loan schedules and repayment allocation, subscription/recurring date advancement, stable IDs, validation, and deterministic serialization.

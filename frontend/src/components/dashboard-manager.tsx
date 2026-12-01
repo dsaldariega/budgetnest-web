@@ -431,10 +431,12 @@ export function DashboardManager() {
     setIsFeedbackAdmin(user?.email?.trim().toLowerCase() === "dsaldariega@gmail.com");
 
     try {
-      await ensureLocalFinancialData(() => apiRequest("/accounts", { signal }));
-      await ensureLocalBudgets(() => apiRequest("/budgets", { signal }));
-      await ensureLocalGoals(() => apiRequest("/goals", { signal }));
-      await ensureLocalSubscriptions(() => apiRequest("/subscriptions", { signal }));
+      if (process.env.NEXT_PUBLIC_API_URL) {
+        await ensureLocalFinancialData(() => apiRequest<{ accounts: Array<Record<string, unknown>>; transactions: Array<Record<string, unknown>>; defaultCurrency?: string }>("/accounts", { signal }));
+        await ensureLocalBudgets(() => apiRequest<{ budgets: Array<Record<string, unknown>> }>("/budgets", { signal }));
+        await ensureLocalGoals(() => apiRequest<{ goals: Array<Record<string, unknown>> }>("/goals", { signal }));
+        await ensureLocalSubscriptions(() => apiRequest<{ subscriptions: Array<Record<string, unknown>>; payments: Array<Record<string, unknown>> }>("/subscriptions", { signal }));
+      }
       if (requestId !== loadRequestId.current || signal.aborted) return;
 
       const [localAccounts, localTransactions, localBudgets, localGoals, localSubscriptions, currencySetting] = await Promise.all([
