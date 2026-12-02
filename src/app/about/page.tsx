@@ -142,7 +142,7 @@ export default function AboutPage() {
           <Typography variant="h5" fontWeight={800} letterSpacing={-0.5}>Frequently asked questions</Typography>
         </Stack>
         <Stack spacing={1}>
-          {faqs.map((faq, index) => (
+          {faqs.map((faq) => (
             <Accordion key={faq.question} disableGutters variant="outlined" sx={{ borderRadius: "12px !important", "&:before": { display: "none" }, overflow: "hidden" }}>
               <AccordionSummary expandIcon={<ExpandMoreRounded />} sx={{ px: 2.2, minHeight: 58, "& .MuiAccordionSummary-content": { my: 1.5 } }}>
                 <Typography fontWeight={700} fontSize={14}>{faq.question}</Typography>

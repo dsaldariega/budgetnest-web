@@ -14,7 +14,6 @@ import {
 } from "@mui/material";
 import { listLocalAccounts, listLocalSubscriptions, listLocalSubscriptionPayments, saveLocalSubscription, updateLocalSubscription, removeLocalSubscription, saveLocalSubscriptionPayment, removeLocalSubscriptionPayment } from "@/database";
 import { SuccessToast } from "@/components/success-toast";
-import { addSubscriptionBillingPeriod } from "@/domain/subscription";
 
 type Frequency = "weekly" | "monthly" | "quarterly" | "yearly";
 type Account = { id: string; name: string; currency: string; is_archived: boolean };
