@@ -66,14 +66,160 @@ export async function unlockWithRecoveryKey(e:EncryptedBackupEnvelope,value:stri
  const raw=Uint8Array.from(normalized.match(/.{2}/g)!,x=>parseInt(x,16)), key=await importAes(raw);
  return importAes(await decrypt(key,e.recoveryWrappedKey,enc.encode(`${e.keyId}:recovery:v1`)));
 }
-export function validateSnapshot(s:BackupSnapshot) {
- const allowed=["accounts","categories","recurring_rules","transactions","budgets","goals","goal_contributions","loans","loanPayments","subscriptions","subscriptionPayments","activity","settings","guestState"];
- if(!s||s.format!=="budgetnest.snapshot"||s.version!==1||!s.collections||typeof s.collections!=="object"||Array.isArray(s.collections)) throw new Error("The backup data format is invalid or unsupported.");
- for(const name of Object.keys(s.collections)) {
-  if(!allowed.includes(name)||!Array.isArray(s.collections[name])) throw new Error(`Unsupported backup collection: ${name}`);
-  if(s.collections[name].some(r=>!r||typeof r.id!=="string"||!r.id)) throw new Error(`Invalid record in ${name}.`);
- }
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
+function validTimestamp(value: unknown): value is string {
+  return typeof value === "string" && /^\\d{4}-\\d{2}-\\d{2}T/.test(value) && !Number.isNaN(Date.parse(value));
+}
+function requireString(row: Record<string, unknown>, field: string, collection: string): string {
+  const value = row[field];
+  if (typeof value !== "string" || !value.trim()) throw new Error(`Invalid ${field} in ${collection} record ${String(row.id)}.`);
+  return value;
+}
+function requireNumber(row: Record<string, unknown>, field: string, collection: string, minimum = 0): number {
+  const value = row[field];
+  if (typeof value !== "number" || !Number.isFinite(value) || value < minimum) throw new Error(`Invalid ${field} in ${collection} record ${String(row.id)}.`);
+  return value;
+}
+function requireEnum(row: Record<string, unknown>, field: string, values: readonly string[], collection: string) {
+  const value = requireString(row, field, collection);
+  if (!values.includes(value)) throw new Error(`Unsupported ${field} in ${collection} record ${String(row.id)}.`);
+  return value;
+}
+function validateLocalRecord(collection: string, row: Record<string, unknown>) {
+  switch (collection) {
+    case "accounts":
+      requireString(row, "name", collection); requireEnum(row, "account_type", ["cash","bank","e_wallet","credit","investment","other"], collection);
+      if (!/^[A-Z]{3}$/.test(requireString(row,"currency",collection))) throw new Error("Invalid account currency.");
+      requireNumber(row,"opening_balance",collection,Number.NEGATIVE_INFINITY);
+      if (typeof row.is_archived !== "boolean") throw new Error("Invalid account archive status.");
+      break;
+    case "categories":
+      requireString(row,"name",collection); requireEnum(row,"type",["income","expense"],collection);
+      if(typeof row.is_system!=="boolean")throw new Error("Invalid category system flag.");
+      break;
+    case "recurring_rules":
+      requireString(row,"name",collection); requireString(row,"account_id",collection); requireString(row,"category_id",collection);
+      requireEnum(row,"type",["income","expense"],collection); requireNumber(row,"amount",collection,Number.MIN_VALUE);
+      requireEnum(row,"frequency",["daily","weekly","monthly","yearly"],collection);
+      if(!Number.isInteger(row.interval_count)||Number(row.interval_count)<1)throw new Error("Invalid recurring interval.");
+      requireString(row,"start_date",collection);requireString(row,"next_occurrence_date",collection);
+      if(typeof row.is_active!=="boolean")throw new Error("Invalid recurring active flag.");
+      break;
+    case "transactions":
+      requireString(row,"account_id",collection);requireEnum(row,"transaction_type",["income","expense","transfer"],collection);
+      requireNumber(row,"amount",collection,Number.MIN_VALUE);requireString(row,"transaction_date",collection);
+      if(row.transaction_type==="transfer"){
+        requireString(row,"transfer_group_id",collection);requireEnum(row,"transfer_direction",["in","out"],collection);
+      } else if(row.transfer_group_id!=null||row.transfer_direction!=null) throw new Error("Non-transfer transaction contains transfer metadata.");
+      break;
+    case "budgets":
+      requireString(row,"account_id",collection);requireString(row,"name",collection);requireString(row,"category",collection);
+      requireNumber(row,"amount",collection,Number.MIN_VALUE);requireEnum(row,"period",["weekly","monthly","yearly","custom"],collection);
+      requireString(row,"start_date",collection);
+      break;
+    case "goals":
+      requireString(row,"account_id",collection);requireString(row,"name",collection);
+      requireNumber(row,"target_amount",collection,Number.MIN_VALUE);requireNumber(row,"current_amount",collection);
+      requireEnum(row,"status",["active","completed","paused"],collection);
+      break;
+    case "goal_contributions":
+      requireString(row,"goal_id",collection);requireNumber(row,"amount",collection,Number.MIN_VALUE);requireString(row,"contributed_at",collection);
+      break;
+    case "loans":
+      requireString(row,"account_id",collection);requireString(row,"name",collection);
+      if(row.category!==undefined&&!["personal_cash","car_auto","housing_mortgage","other"].includes(String(row.category)))throw new Error("Invalid loan category.");
+      requireNumber(row,"principal_amount",collection,Number.MIN_VALUE);requireNumber(row,"monthly_interest_rate",collection);
+      requireEnum(row,"interest_type",["flat_rate","reducing_balance"],collection);
+      if(!Number.isInteger(row.term_months)||Number(row.term_months)<1)throw new Error("Invalid loan term.");
+      requireString(row,"start_date",collection);requireEnum(row,"status",["active","paid","paused"],collection);
+      break;
+    case "loanPayments":
+      requireString(row,"loan_id",collection);requireNumber(row,"amount",collection,Number.MIN_VALUE);
+      requireNumber(row,"principal_paid",collection);requireNumber(row,"interest_paid",collection);
+      requireString(row,"payment_date",collection);requireEnum(row,"allocation_method",["manual","automatic"],collection);
+      if(Number(row.principal_paid)+Number(row.interest_paid)>Number(row.amount)+0.01)throw new Error("Loan payment allocation exceeds its amount.");
+      break;
+    case "subscriptions":
+      requireString(row,"account_id",collection);requireString(row,"name",collection);
+      requireNumber(row,"amount",collection,Number.MIN_VALUE);requireEnum(row,"billing_frequency",["weekly","monthly","quarterly","yearly"],collection);
+      requireString(row,"next_billing_date",collection);if(typeof row.is_active!=="boolean")throw new Error("Invalid subscription active flag.");
+      break;
+    case "subscriptionPayments":
+      requireString(row,"subscription_id",collection);requireNumber(row,"amount",collection,Number.MIN_VALUE);
+      requireString(row,"billing_date",collection);requireString(row,"paid_date",collection);
+      break;
+    case "activity":
+      requireString(row,"action",collection);requireString(row,"created_at",collection);
+      if(!isRecord(row.details))throw new Error("Invalid activity details.");
+      break;
+    case "settings":
+      requireString(row,"key",collection);
+      break;
+    case "guestState":
+      if(!isRecord(row.state))throw new Error("Invalid guest state record.");
+      break;
+  }
+}
+export function validateSnapshot(value: unknown): asserts value is BackupSnapshot {
+  if (!isRecord(value) || value.format !== "budgetnest.snapshot" || value.version !== 1 ||
+      !validTimestamp(value.exportedAt) || typeof value.deviceId !== "string" || !value.deviceId.trim() ||
+      !isRecord(value.collections)) {
+    throw new Error("The backup data format is invalid or unsupported.");
+  }
+  const allowed = ["accounts","categories","recurring_rules","transactions","budgets","goals","goal_contributions","loans","loanPayments","subscriptions","subscriptionPayments","activity","settings","guestState"];
+  const rowsByCollection = new Map<string, Record<string, unknown>[]>();
+  for (const [name, rows] of Object.entries(value.collections)) {
+    if (!allowed.includes(name) || !Array.isArray(rows)) throw new Error(`Unsupported backup collection: ${name}`);
+    const ids = new Set<string>();
+    const records: Record<string, unknown>[] = [];
+    for (const item of rows) {
+      if (!isRecord(item) || typeof item.id !== "string" || !item.id.trim() ||
+          !validTimestamp(item.createdAt) || !validTimestamp(item.updatedAt) ||
+          (item.deletedAt !== undefined && !validTimestamp(item.deletedAt))) {
+        throw new Error(`Invalid record in ${name}.`);
+      }
+      if (ids.has(item.id)) throw new Error(`Duplicate record ID in ${name}: ${item.id}`);
+      ids.add(item.id);
+      validateLocalRecord(name,item);
+      records.push(item);
+    }
+    rowsByCollection.set(name,records);
+  }
+  const requireReference=(source:string,field:string,target:string,targetField="id")=>{
+    const targetIds=new Set((rowsByCollection.get(target)??[]).map(row=>String(row[targetField])));
+    for(const row of rowsByCollection.get(source)??[]){
+      if(!targetIds.has(String(row[field])))throw new Error(`${source} record ${String(row.id)} references missing ${target} record ${String(row[field])}.`);
+    }
+  };
+  requireReference("recurring_rules","account_id","accounts");
+  requireReference("recurring_rules","category_id","categories");
+  requireReference("transactions","account_id","accounts");
+  requireReference("budgets","account_id","accounts");
+  requireReference("goals","account_id","accounts");
+  requireReference("goal_contributions","goal_id","goals");
+  requireReference("loans","account_id","accounts");
+  requireReference("loanPayments","loan_id","loans");
+  requireReference("subscriptions","account_id","accounts");
+  requireReference("subscriptionPayments","subscription_id","subscriptions");
+  const accounts=new Map((rowsByCollection.get("accounts")??[]).map(row=>[String(row.id),row]));
+  const transferGroups=new Map<string,Record<string,unknown>[]>();
+  for(const row of rowsByCollection.get("transactions")??[]){
+    if(row.transaction_type!=="transfer")continue;
+    const group=String(row.transfer_group_id);
+    transferGroups.set(group,[...(transferGroups.get(group)??[]),row]);
+  }
+  for(const [group,rows] of transferGroups){
+    const outgoing=rows.filter(row=>row.transfer_direction==="out"),incoming=rows.filter(row=>row.transfer_direction==="in");
+    if(rows.length!==2||outgoing.length!==1||incoming.length!==1)throw new Error(`Transfer group ${group} must contain one outgoing and one incoming entry.`);
+    const source=outgoing[0]!,destination=incoming[0]!;
+    const sourceAccount=accounts.get(String(source.account_id)),destinationAccount=accounts.get(String(destination.account_id));
+    if(source.account_id===destination.account_id||source.amount!==destination.amount||source.transaction_date!==destination.transaction_date||
+      sourceAccount?.currency!==destinationAccount?.currency||source.deletedAt!==destination.deletedAt)throw new Error(`Transfer group ${group} contains inconsistent entries.`);
+  }
+}
+
 export async function decryptBackup(e:EncryptedBackupEnvelope,key:CryptoKey):Promise<BackupSnapshot> {
  assertEnvelope(e);
  const plain=await crypto.subtle.decrypt({name:"AES-GCM",iv:toArrayBuffer(fromB64(e.payload.iv)),additionalData:toArrayBuffer(aad(e.keyId,e.schemaVersion)),tagLength:128},key,toArrayBuffer(fromB64(e.payload.ciphertext)));
