@@ -41,8 +41,9 @@ Screenshots will be added here as the interface and feature set are finalized. N
 | Frontend framework | Next.js, React |
 | Language | TypeScript |
 | UI components and styling | Material UI (MUI), Emotion |
-| Backend | Node.js, Express |
-| Database and authentication | Supabase, PostgreSQL |
+| Local web persistence | IndexedDB, Dexie |
+| Optional backup transport | Google Drive (encrypted client-side) |
+| Legacy services | Express and Supabase (migration/decommissioning work remains) |
 | Deployment | Vercel |
 | Version control | Git, GitHub |
 
@@ -64,64 +65,25 @@ Basic familiarity with JavaScript/TypeScript, React, and environment variables w
 ### 1. Clone the repository
 
 ```bash
-git clone https://github.com/dsaldariega/personalized-budget-tracker.git
-cd personalized-budget-tracker
+git clone https://github.com/dsaldariega/budgetnest-web.git
+cd budgetnest-web
 ```
 
-### 2. Install dependencies
+### 2. Install the web application dependencies
 
-From the repository root, install dependencies for the root project, frontend, and backend:
+The Next.js application and its dependencies live in `frontend/`. From the repository root, install only the web application dependencies:
 
 ```bash
-npm run install:all
+npm run install:app
 ```
 
-### 3. Configure environment variables
+You can also run `npm --prefix frontend ci` directly. The root `package.json` provides convenience scripts and does not maintain a second dependency tree.
 
-Create local environment files from the provided examples.
+### 3. Configure the frontend environment
 
-For the frontend:
+Copy `frontend/.env.example` to `frontend/.env.local` and configure only variables required by the current frontend features. The long-term local-first design does not require a BudgetNest API server or Supabase database. Some legacy screens and authentication/data modules still need to be migrated before those services can be safely removed; do not add backend credentials to the new local-first workflow.
 
-- Copy `frontend/.env.example` to `frontend/.env.local`.
-
-For the backend:
-
-- Copy `backend/.env.example` to `backend/.env`.
-
-Use your own Supabase project values. The following examples use placeholders only.
-
-**Frontend — `frontend/.env.local`**
-
-```env
-NEXT_PUBLIC_SUPABASE_URL=https://your-project-ref.supabase.co
-NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_your_key
-NEXT_PUBLIC_API_URL=http://localhost:4000/api
-```
-
-**Backend — `backend/.env`**
-
-```env
-PORT=4000
-FRONTEND_URL=http://localhost:3000
-SUPABASE_URL=https://your-project-ref.supabase.co
-SUPABASE_PUBLISHABLE_KEY=sb_publishable_your_key
-SUPABASE_SERVICE_ROLE_KEY=your_service_role_key
-
-# Feedback email notifications (Resend)
-RESEND_API_KEY=re_your_resend_api_key
-FEEDBACK_FROM_EMAIL=BudgetNest <feedback@your-verified-domain.com>
-FEEDBACK_TO_EMAIL=dsaldariega@gmail.com
-```
-
-Feedback email delivery uses Resend from the backend. Configure a Resend API key and a sender address on a domain verified with Resend; the recipient defaults to the BudgetNest feedback address shown above. Keep real credentials private. Never commit local environment files or expose a service-role key or email API key in frontend code, public repositories, screenshots, or client-side configuration.
-
-### 4. Configure Supabase
-
-Create or select a Supabase project and use its project URL and keys in the appropriate local environment files. Review the SQL migration files in `supabase/migrations/` and apply the migrations to your development database before running the application.
-
-Do not use production credentials for local development unless you have intentionally chosen that setup and understand the implications.
-
-### 5. Run the application locally
+### 4. Run the web application
 
 From the repository root:
 
@@ -129,34 +91,28 @@ From the repository root:
 npm run dev
 ```
 
-This starts the frontend and backend development processes together.
+This starts the Next.js frontend at [http://localhost:3000](http://localhost:3000). The root scripts intentionally do not start the legacy Express backend.
 
-- Frontend: [http://localhost:3000](http://localhost:3000)
-- Backend: [http://localhost:4000](http://localhost:4000)
+### 5. Validate the web application
 
-Keep the terminal running while using the application. Stop the development processes with `Ctrl + C`.
-
-### 6. Build the project
-
-To run the configured frontend and backend build scripts:
+Run the checks from the repository root:
 
 ```bash
+npm run test
+npm run typecheck
+npm run lint
 npm run build
 ```
 
-To run the frontend lint check:
-
-```bash
-npm --prefix frontend run lint
-```
+To run only sync tests, use `npm run test:sync`.
 
 ## Project Structure
 
-The repository is organized into separate frontend, backend, and database-migration areas.
+The active web application is the Next.js project in `frontend/`. The backend and Supabase migration folders are retained as legacy migration references and are not started by the root development, validation, or build scripts.
 
 ```text
-personalized-budget-tracker/
-├── backend/
+budgetnest-web/
+├── backend/                 # Legacy; not used by root app scripts
 │   ├── src/
 │   ├── .env.example
 │   └── package.json
@@ -175,9 +131,9 @@ personalized-budget-tracker/
 ```
 
 - `frontend/` — Next.js application, pages, reusable interface components, and frontend utilities.
-- `backend/` — Express application and server-side application modules.
-- `supabase/migrations/` — SQL migration files used to evolve the database schema.
-- Root `package.json` — Shared scripts for installing dependencies, running the development applications, and building the project.
+- `backend/` — Legacy Express implementation retained during migration; root scripts do not start or build it.
+- `supabase/migrations/` — Historical database migration files retained for reference; they are not part of the local-first runtime.
+- Root `package.json` — Convenience scripts that delegate install, tests, lint, typecheck, dev, and build to `frontend/`.
 
 ## How to Use
 
@@ -223,9 +179,9 @@ The project is under active development. Features, behavior, and availability ma
 
 ## Approved architecture direction
 
-BudgetNest is moving toward local-first storage on both platforms: SQLite on mobile and IndexedDB (Dexie) on web. Optional Google Drive will provide user-owned encrypted backup and synchronization only; it will not be the financial database. No BudgetNest account will be required for ordinary local use.
+BudgetNest is targeting local-first storage on both platforms: SQLite on mobile and IndexedDB (Dexie) on web. Optional Google Drive will provide user-owned encrypted backup and synchronization only; it will not be the financial database. Ordinary local use should not require a BudgetNest account or a separately deployed API.
 
-**Migration status:** this is the approved target, not yet the current web implementation. The web app still uses Supabase and the Express API until data migration, local repositories, parity tests, and rollback are complete. Do not remove existing Supabase migrations or production data as part of routine cleanup.
+**Migration status:** the frontend contains the local database and sync foundations, but the full migration is not yet verified. Some legacy Supabase/API integrations remain in the codebase and must be replaced and validated before the backend can be deleted. The root scripts intentionally operate only on the frontend. Do not remove existing Supabase migrations or production data as part of this validation-fix phase.
 
 See:
 - [Target architecture](docs/architecture/target-architecture.md)

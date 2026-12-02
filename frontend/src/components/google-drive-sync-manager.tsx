@@ -11,10 +11,11 @@ function saveRecoveryKey(value:string){const url=URL.createObjectURL(new Blob([v
 function envelope(value:unknown){assertEnvelope(value);return value as EncryptedBackupEnvelope;}
 export function GoogleDriveSyncManager(){
  const[token,setToken]=useState(""),[pass,setPass]=useState(""),[recovery,setRecovery]=useState(""),[busy,setBusy]=useState(false),[ready,setReady]=useState(false),[connected,setConnected]=useState(false),[error,setError]=useState(""),[status,setStatus]=useState("Your financial data stays on this device until you choose to connect and sync."),[conflicts,setConflicts]=useState(0),[pending,setPending]=useState<Array<{id:string;conflictId:string;entityType:string;entityId:string;localPayload?:Record<string,unknown>;remotePayload?:Record<string,unknown>}>>([]);
- const client=useRef<{requestAccessToken(o?:{prompt?:string}):void}|null>(null),busyRef=useRef(false),syncRef=useRef<()=>Promise<void>>(async()=>{});
+ const client=useRef<{requestAccessToken(o?:{prompt?:string}):void}|null>(null),busyRef=useRef(false);
  useEffect(()=>{let active=true;const init=()=>{if(!active||!window.google?.accounts.oauth2)return;setReady(true);if(CLIENT_ID)client.current=window.google.accounts.oauth2.initTokenClient({client_id:CLIENT_ID,scope:"https://www.googleapis.com/auth/drive.appdata",callback:r=>{if(r.error||!r.access_token){setError(r.error||"Google authorization failed.");return;}setToken(r.access_token);setConnected(true);setError("");}});};
  const s=document.createElement("script");s.src="https://accounts.google.com/gsi/client";s.async=true;s.defer=true;s.onload=init;document.head.appendChild(s);if(window.google?.accounts.oauth2)init();return()=>{active=false;s.remove();};},[]);
  const connect=()=>{if(!CLIENT_ID){setError("Configure NEXT_PUBLIC_GOOGLE_DRIVE_CLIENT_ID in the frontend environment first.");return;}if(!client.current){setError("Google sign-in is still loading.");return;}client.current.requestAccessToken({prompt:"consent"});};
+ const refreshConflicts=useCallback(async()=>{const rows=await listPendingSyncConflicts();setConflicts(rows.length);setPending(rows.map(row=>({id:row.id,conflictId:row.conflictId,entityType:row.entityType,entityId:row.entityId,localPayload:row.localPayload,remotePayload:row.remotePayload})));},[]);
  const sync=useCallback(async()=>{
   if(busyRef.current)return;if(!token){setError("Connect Google Drive first.");return;}if(!pass&&!recovery){setError("Enter your passphrase or recovery key to unlock the backup.");return;}
   busyRef.current=true;setBusy(true);setError("");
@@ -26,11 +27,10 @@ export function GoogleDriveSyncManager(){
    const next=await encryptSnapshotWithKey({...local,exportedAt:new Date().toISOString(),collections:result.merged},remoteEnvelope,key);await uploadBudgetNestBackup(token,next,file);await saveSyncBaseline(result.merged);const current=await createLocalSnapshot();if(JSON.stringify(current.collections)!==JSON.stringify(local.collections)){setStatus("Local data changed during sync. The uploaded snapshot is kept as the new baseline; run Sync now to merge the newer local changes.");return;}await applyMergedSnapshot(result.merged);
    await refreshConflicts();setStatus(`Sync completed at ${new Date().toLocaleTimeString()}.`);window.dispatchEvent(new Event("budgetnest:data-changed"));
   }catch(e){setError(e instanceof Error?e.message:"Synchronization failed.");}finally{busyRef.current=false;setBusy(false);}
- },[token,pass,recovery]);
- async function refreshConflicts(){const rows=await listPendingSyncConflicts();setConflicts(rows.length);setPending(rows.map(row=>({id:row.id,conflictId:row.conflictId,entityType:row.entityType,entityId:row.entityId,localPayload:row.localPayload,remotePayload:row.remotePayload})));}
+ },[token,pass,recovery,refreshConflicts]);
+
 async function resolve(conflictId:string,resolution:"keep-local"|"keep-remote"){await resolveSyncConflict(conflictId,resolution);await refreshConflicts();setStatus("Conflict resolved. Run Sync now to publish the selected version.");window.dispatchEvent(new Event("budgetnest:data-changed"));}
-syncRef.current=sync;
- useEffect(()=>{if(!token||(!pass&&!recovery))return;const run=()=>{if(document.visibilityState==="visible"&&navigator.onLine)void syncRef.current();};const timer=window.setInterval(run,120000);window.addEventListener("online",run);window.addEventListener("focus",run);return()=>{window.clearInterval(timer);window.removeEventListener("online",run);window.removeEventListener("focus",run);};},[token,pass,recovery]);
+useEffect(()=>{if(!token||(!pass&&!recovery))return;const run=()=>{if(document.visibilityState==="visible"&&navigator.onLine)void sync();};const timer=window.setInterval(run,120000);window.addEventListener("online",run);window.addEventListener("focus",run);return()=>{window.clearInterval(timer);window.removeEventListener("online",run);window.removeEventListener("focus",run);};},[token,pass,recovery,sync]);
  return <Paper variant="outlined" sx={{p:{xs:2,sm:3},borderRadius:1.5}}><Stack spacing={2}>
   <Stack direction="row" spacing={1.2} alignItems="center"><CloudSyncRounded color="primary"/><Box><Typography variant="h6" fontWeight={700}>Encrypted Google Drive backup</Typography><Typography variant="body2" color="text.secondary">Your data is encrypted in this browser before upload. Drive is storage, not your financial database.</Typography></Box></Stack>
   {error&&<Alert severity="error" onClose={()=>setError("")}>{error}</Alert>}

@@ -13,7 +13,7 @@ export async function getSyncBaseline():Promise<BackupSnapshot|undefined>{const 
 export async function saveSyncBaseline(collections:BackupSnapshot["collections"]){const db=getLocalDatabase(),now=new Date().toISOString(),value:BackupSnapshot={format:"budgetnest.snapshot",version:1,exportedAt:now,deviceId:"baseline",collections};await db.settings.put({id:"syncBaseline",key:"syncBaseline",value,createdAt:now,updatedAt:now});}
 export async function applyMergedSnapshot(collections:BackupSnapshot["collections"]){
  const db=getLocalDatabase();
- await db.transaction("rw",db.accounts,db.transactions,db.budgets,db.goals,db.loans,db.loanPayments,db.subscriptions,db.subscriptionPayments,db.activity,db.settings,db.guestState,async()=>{
+ await db.transaction("rw",NAMES.map(name=>db.table(name)),async()=>{
   for(const name of NAMES){const rows=collections[name]??[];if(rows.length)await db.table(name).bulkPut(rows);}
  });
 }

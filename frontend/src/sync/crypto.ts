@@ -10,22 +10,28 @@ export type EncryptedBackupEnvelope = {
 };
 export type BackupSnapshot = { format: "budgetnest.snapshot"; version: 1; exportedAt: string; deviceId: string; collections: Record<string, Array<Record<string, unknown>>> };
 const enc = new TextEncoder(), dec = new TextDecoder();
+/** Copy bytes into a definite ArrayBuffer accepted by the Web Crypto DOM types. */
+function toArrayBuffer(bytes: Uint8Array): ArrayBuffer {
+  const buffer = new ArrayBuffer(bytes.byteLength);
+  new Uint8Array(buffer).set(bytes);
+  return buffer;
+}
 function toB64(bytes: Uint8Array) { let s=""; for(let i=0;i<bytes.length;i+=0x8000)s+=String.fromCharCode(...bytes.subarray(i,i+0x8000)); return btoa(s); }
 function fromB64(s: string) { return Uint8Array.from(atob(s), c=>c.charCodeAt(0)); }
 function random(n:number) { return crypto.getRandomValues(new Uint8Array(n)); }
 function aad(id:string, schema:number) { return enc.encode(`${BACKUP_FORMAT}:v${BACKUP_VERSION}:${id}:schema-${schema}`); }
-async function importAes(raw:Uint8Array) { return crypto.subtle.importKey("raw",raw,{name:"AES-GCM"},false,["encrypt","decrypt"]); }
+async function importAes(raw:Uint8Array) { return crypto.subtle.importKey("raw",toArrayBuffer(raw),{name:"AES-GCM"},false,["encrypt","decrypt"]); }
 async function encrypt(key:CryptoKey, plain:Uint8Array, additionalData:Uint8Array):Promise<WrappedKey> {
- const iv=random(12), ciphertext=await crypto.subtle.encrypt({name:"AES-GCM",iv,additionalData,tagLength:128},key,plain);
+ const iv=random(12), ciphertext=await crypto.subtle.encrypt({name:"AES-GCM",iv:toArrayBuffer(iv),additionalData:toArrayBuffer(additionalData),tagLength:128},key,toArrayBuffer(plain));
  return {iv:toB64(iv),ciphertext:toB64(new Uint8Array(ciphertext))};
 }
 async function decrypt(key:CryptoKey, value:WrappedKey, additionalData:Uint8Array) {
- return new Uint8Array(await crypto.subtle.decrypt({name:"AES-GCM",iv:fromB64(value.iv),additionalData,tagLength:128},key,fromB64(value.ciphertext)));
+ return new Uint8Array(await crypto.subtle.decrypt({name:"AES-GCM",iv:toArrayBuffer(fromB64(value.iv)),additionalData:toArrayBuffer(additionalData),tagLength:128},key,toArrayBuffer(fromB64(value.ciphertext))));
 }
 async function derive(passphrase:string,salt:Uint8Array) {
  if(passphrase.length<12) throw new Error("Use a recovery passphrase with at least 12 characters.");
- const material=await crypto.subtle.importKey("raw",enc.encode(passphrase),"PBKDF2",false,["deriveKey"]);
- return crypto.subtle.deriveKey({name:"PBKDF2",salt,iterations:PBKDF2_ITERATIONS,hash:"SHA-256"},material,{name:"AES-GCM",length:256},false,["encrypt","decrypt"]);
+ const material=await crypto.subtle.importKey("raw",toArrayBuffer(enc.encode(passphrase)),"PBKDF2",false,["deriveKey"]);
+ return crypto.subtle.deriveKey({name:"PBKDF2",salt:toArrayBuffer(salt),iterations:PBKDF2_ITERATIONS,hash:"SHA-256"},material,{name:"AES-GCM",length:256},false,["encrypt","decrypt"]);
 }
 export async function createEncryptedBackup(snapshot:BackupSnapshot,passphrase:string) {
  validateSnapshot(snapshot);
@@ -39,7 +45,7 @@ export async function createEncryptedBackup(snapshot:BackupSnapshot,passphrase:s
  return {
   envelope:{format:BACKUP_FORMAT,version:BACKUP_VERSION,schemaVersion:BACKUP_VERSION,keyId,createdAt:new Date().toISOString(),
    kdf:{name:"PBKDF2" as const,hash:"SHA-256" as const,iterations:PBKDF2_ITERATIONS,salt:toB64(salt)},
-   passphraseWrappedKey,recoveryWrappedKey,payload:{algorithm:"AES-256-GCM" as const,...payload}},
+   passphraseWrappedKey,recoveryWrappedKey,payload:{algorithm:"AES-256-GCM" as const,...payload}} satisfies EncryptedBackupEnvelope,
   recoveryKey:Array.from(recovery,b=>b.toString(16).padStart(2,"0")).join("")
  };
 }
@@ -70,7 +76,7 @@ export function validateSnapshot(s:BackupSnapshot) {
 }
 export async function decryptBackup(e:EncryptedBackupEnvelope,key:CryptoKey):Promise<BackupSnapshot> {
  assertEnvelope(e);
- const plain=await crypto.subtle.decrypt({name:"AES-GCM",iv:fromB64(e.payload.iv),additionalData:aad(e.keyId,e.schemaVersion),tagLength:128},key,fromB64(e.payload.ciphertext));
+ const plain=await crypto.subtle.decrypt({name:"AES-GCM",iv:toArrayBuffer(fromB64(e.payload.iv)),additionalData:toArrayBuffer(aad(e.keyId,e.schemaVersion)),tagLength:128},key,toArrayBuffer(fromB64(e.payload.ciphertext)));
  const s=JSON.parse(dec.decode(plain)) as BackupSnapshot; validateSnapshot(s); return s;
 }
 export async function encryptSnapshotWithKey(s:BackupSnapshot,e:EncryptedBackupEnvelope,key:CryptoKey):Promise<EncryptedBackupEnvelope> {
