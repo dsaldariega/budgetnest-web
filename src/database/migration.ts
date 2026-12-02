@@ -1,5 +1,6 @@
 import { getLocalDatabase, isLoanCategory, type BudgetRecord, type GoalRecord, type ActivityRecord } from "./local-database";
 import { saveLocalAccount, saveLocalTransaction } from "./repository";
+import type { TransactionRecord } from "./local-database";
 export type RemoteFinancialSnapshot = { accounts: Array<Record<string, unknown>>; transactions: Array<Record<string, unknown>>; defaultCurrency?: string; };
 const MIGRATION_KEY = "local-financial-data-v1";
 export async function ensureLocalFinancialData(loadRemote: () => Promise<RemoteFinancialSnapshot>) {
@@ -7,7 +8,66 @@ export async function ensureLocalFinancialData(loadRemote: () => Promise<RemoteF
   const snapshot = await loadRemote();
   await db.transaction("rw", db.accounts, db.transactions, db.settings, async () => {
     for (const account of snapshot.accounts) await saveLocalAccount({ id: String(account.id), name: String(account.name ?? ""), account_type: account.account_type as never, currency: String(account.currency ?? snapshot.defaultCurrency ?? "PHP"), opening_balance: Number(account.opening_balance ?? 0), is_archived: Boolean(account.is_archived) }, false);
-    for (const transaction of snapshot.transactions) await saveLocalTransaction({ id: String(transaction.id), account_id: String(transaction.account_id), transaction_type: transaction.transaction_type as never, amount: Number(transaction.amount ?? 0), category: transaction.category == null ? null : String(transaction.category), description: transaction.description == null ? null : String(transaction.description), transaction_date: String(transaction.transaction_date), transfer_group_id: transaction.transfer_group_id == null ? null : String(transaction.transfer_group_id), transfer_direction: transaction.transfer_direction == null ? null : transaction.transfer_direction as never }, false);
+    const transferRows = snapshot.transactions.filter((item) => item.transaction_type === "transfer");
+    const regularRows = snapshot.transactions.filter((item) => item.transaction_type !== "transfer");
+    for (const transaction of regularRows) {
+      await saveLocalTransaction({
+        id: String(transaction.id), account_id: String(transaction.account_id),
+        transaction_type: transaction.transaction_type as "income" | "expense",
+        amount: Number(transaction.amount ?? 0),
+        category: transaction.category == null ? null : String(transaction.category),
+        description: transaction.description == null ? null : String(transaction.description),
+        transaction_date: String(transaction.transaction_date),
+        transfer_group_id: null, transfer_direction: null,
+      }, false);
+    }
+
+    const transferGroups = new Map<string, Record<string, unknown>[]>();
+    for (const item of transferRows) {
+      const groupId = String(item.transfer_group_id ?? "");
+      if (!groupId) throw new Error("Transfer migration stopped: a transfer is missing its group ID.");
+      const group = transferGroups.get(groupId) ?? [];
+      group.push(item);
+      transferGroups.set(groupId, group);
+    }
+    const migratedTransfers: TransactionRecord[] = [];
+    for (const [groupId, group] of transferGroups) {
+      const outgoing = group.filter((item) => item.transfer_direction === "out");
+      const incoming = group.filter((item) => item.transfer_direction === "in");
+      if (group.length !== 2 || outgoing.length !== 1 || incoming.length !== 1) {
+        throw new Error(`Transfer migration stopped: transfer group ${groupId} must contain one outgoing and one incoming entry.`);
+      }
+      const source = outgoing[0]!;
+      const destination = incoming[0]!;
+      const sourceAccountId = String(source.account_id ?? "");
+      const destinationAccountId = String(destination.account_id ?? "");
+      const amount = Number(source.amount);
+      const destinationAmount = Number(destination.amount);
+      const transactionDate = String(source.transaction_date ?? "");
+      if (!source.id || !destination.id || !sourceAccountId || !destinationAccountId ||
+          sourceAccountId === destinationAccountId || !Number.isFinite(amount) || amount <= 0 ||
+          amount !== destinationAmount || transactionDate !== String(destination.transaction_date ?? "")) {
+        throw new Error(`Transfer migration stopped: transfer group ${groupId} contains inconsistent entries.`);
+      }
+      const [sourceAccount, destinationAccount] = await Promise.all([
+        db.accounts.get(sourceAccountId), db.accounts.get(destinationAccountId),
+      ]);
+      if (!sourceAccount || sourceAccount.deletedAt || sourceAccount.is_archived ||
+          !destinationAccount || destinationAccount.deletedAt || destinationAccount.is_archived ||
+          sourceAccount.currency !== destinationAccount.currency) {
+        throw new Error(`Transfer migration stopped: transfer group ${groupId} does not reference two compatible active accounts.`);
+      }
+      for (const [item, direction] of [[source, "out"], [destination, "in"]] as const) {
+        migratedTransfers.push({
+          id: String(item.id), account_id: String(item.account_id), transaction_type: "transfer",
+          amount, category: null, description: item.description == null ? null : String(item.description),
+          transaction_date: String(item.transaction_date), transfer_group_id: groupId,
+          transfer_direction: direction, createdAt: String(item.created_at ?? new Date().toISOString()),
+          updatedAt: new Date().toISOString(),
+        });
+      }
+    }
+    if (migratedTransfers.length) await db.transactions.bulkPut(migratedTransfers);
     const now = new Date().toISOString(); await db.settings.put({ id: MIGRATION_KEY, key: MIGRATION_KEY, value: true, createdAt: now, updatedAt: now });
     if (snapshot.defaultCurrency) await db.settings.put({ id: "defaultCurrency", key: "defaultCurrency", value: snapshot.defaultCurrency, createdAt: now, updatedAt: now });
   }); return true;

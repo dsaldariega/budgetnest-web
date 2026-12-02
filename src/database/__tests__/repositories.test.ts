@@ -56,7 +56,7 @@ test("v3 records survive the v4 snake_case index migration", async () => {
   await legacy.open();
   const now = new Date().toISOString();
   await legacy.table("loans").put({
-    id: "loan-1", user_id: "local", account_id: "account-1", name: "Test loan",
+    id: "loan-1", user_id: "local", account_id: "account-1", category: "personal_cash", name: "Test loan",
     principal_amount: 1000, monthly_interest_rate: 0, interest_type: "reducing_balance",
     term_months: 12, start_date: "2026-01-01", due_date: "2027-01-01", notes: null,
     status: "active", createdAt: now, updatedAt: now,
@@ -86,7 +86,7 @@ test("v3 records survive the v4 snake_case index migration", async () => {
 
 test("loan payment repository records an allocated payment and activity", async () => {
   const loan = await saveLocalLoan({
-    user_id: "local", account_id: "account-1", name: "Test loan",
+    user_id: "local", account_id: "account-1", category: "personal_cash", name: "Test loan",
     principal_amount: 1000, monthly_interest_rate: 0, interest_type: "reducing_balance",
     term_months: 12, start_date: "2026-01-01", due_date: "2027-01-01",
     notes: null, status: "active",
@@ -191,7 +191,7 @@ test("account deletion tombstones account-owned records and both sides of transf
   await db.budgets.put({ id: "budget-a", user_id: "local", account_id: account.id, name: "Food", category: "Food", amount: 100, period: "monthly", start_date: "2026-12-01", end_date: null, createdAt: now, updatedAt: now });
   await db.goals.put({ id: "goal-a", user_id: "local", account_id: account.id, name: "Emergency", target_amount: 1000, current_amount: 100, target_date: null, status: "active", createdAt: now, updatedAt: now });
   await db.goal_contributions.put({ id: "contribution-a", goal_id: "goal-a", amount: 100, contributed_at: now, note: null, createdAt: now, updatedAt: now });
-  await db.loans.put({ id: "loan-a", user_id: "local", account_id: account.id, name: "Loan", principal_amount: 1000, monthly_interest_rate: 0, interest_type: "flat_rate", term_months: 1, start_date: "2026-12-01", due_date: null, notes: null, status: "active", createdAt: now, updatedAt: now });
+  await db.loans.put({ id: "loan-a", user_id: "local", account_id: account.id, category: "personal_cash", name: "Loan", principal_amount: 1000, monthly_interest_rate: 0, interest_type: "flat_rate", term_months: 1, start_date: "2026-12-01", due_date: null, notes: null, status: "active", createdAt: now, updatedAt: now });
   await db.loanPayments.put({ id: "loan-payment-a", user_id: "local", loan_id: "loan-a", amount: 100, principal_paid: 100, interest_paid: 0, payment_date: "2026-12-02", notes: null, allocation_method: "automatic", createdAt: now, updatedAt: now });
   await db.subscriptions.put({ id: "subscription-a", user_id: "local", account_id: account.id, name: "Service", amount: 100, billing_frequency: "monthly", next_billing_date: "2027-01-01", category: null, notes: null, is_active: true, createdAt: now, updatedAt: now });
   await db.subscriptionPayments.put({ id: "subscription-payment-a", user_id: "local", subscription_id: "subscription-a", amount: 100, billing_date: "2026-12-01", paid_date: "2026-12-02", notes: null, createdAt: now, updatedAt: now });

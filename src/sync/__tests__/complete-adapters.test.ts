@@ -26,11 +26,19 @@ test("complete snapshot exports canonical collections but excludes internal sync
     { id: "syncDeviceId", key: "syncDeviceId", value: "device-secret-id", createdAt: now, updatedAt: now },
     { id: "syncBaseline", key: "syncBaseline", value: { private: "internal" }, createdAt: now, updatedAt: now },
   ]);
+  await db.loans.put({
+    id: "loan-1", user_id: "local", account_id: "account-1", category: "car_auto",
+    name: "Vehicle loan", principal_amount: 1000, monthly_interest_rate: 1,
+    interest_type: "reducing_balance", term_months: 12, start_date: "2026-01-01",
+    due_date: "2027-01-01", notes: null, status: "active",
+    createdAt: now, updatedAt: now,
+  });
   const snapshot = await createCompleteWebCanonicalSnapshot("test-device", now);
   assert.equal(snapshot.collections.accounts?.length, 1);
   assert.equal(snapshot.collections.app_settings?.length, 1);
   assert.equal(snapshot.collections.app_settings?.[0]?.key, "defaultCurrency");
   assert.equal(snapshot.collections.recurring_rules?.length, 0);
+  assert.equal(snapshot.collections.loans?.[0]?.category, "car_auto");
   await closeLocalDatabase();
   await Dexie.delete("BudgetNest");
 });
