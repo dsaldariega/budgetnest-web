@@ -8,9 +8,9 @@ import { createClient as createSupabaseClient } from "@/lib/supabase/client";
 import { usePathname } from "next/navigation";
 import { AuthModal } from "@/components/auth-modal";
 import FeedbackForm from "@/components/feedback-form";
-import { apiRequest } from "@/lib/api";
 import { buildNotifications } from "@/lib/notifications";
 import type { AppNotification } from "@/lib/notifications";
+import { listLocalAccounts, listLocalBudgets, listLocalGoals, listLocalSubscriptions, listLocalTransactions } from "@/database";
 import {
   AccountBalanceWalletOutlined,
   AccountBalanceWalletRounded,
@@ -181,69 +181,50 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   }
 
   useEffect(() => {
-    if (!authReady) return;
     let active = true;
     let debounceTimer: ReturnType<typeof setTimeout> | undefined;
-    let requestController: AbortController | null = null;
-    setDismissedIds([]);
 
-    const loadNotifications = () => {
-      requestController?.abort();
-      const controller = new AbortController();
-      requestController = controller;
-      const { signal } = controller;
+    const loadNotifications = async () => {
       setNotificationsLoading(true);
-
-      Promise.all([
-        apiRequest<{
-          accounts: Array<{ id: string; currency?: string }>;
-          budgets: Array<any>;
-          expenses: Array<any>;
-        }>("/budgets", { signal }),
-        apiRequest<{
-          accounts: Array<{ id: string; currency?: string }>;
-          goals: Array<any>;
-        }>("/goals", { signal }),
-        apiRequest<{ subscriptions: Array<any> }>("/subscriptions", { signal }),
-      ])
-        .then(([budgetData, goalData, subscriptionData]) => {
-          if (!active || signal.aborted) return;
-          setNotifications(
-            buildNotifications({
-              accounts: budgetData.accounts?.length
-                ? budgetData.accounts
-                : (goalData.accounts ?? []),
-              budgets: budgetData.budgets ?? [],
-              expenses: budgetData.expenses ?? [],
-              goals: goalData.goals ?? [],
-              subscriptions: subscriptionData.subscriptions ?? [],
-            }),
-          );
-        })
-        .catch((error) => {
-          if (signal.aborted) return;
-          console.error("Unable to load notifications:", error);
-          if (active) setNotifications([]);
-        })
-        .finally(() => {
-          if (active && !signal.aborted) setNotificationsLoading(false);
-        });
+      try {
+        const [accounts, budgets, goals, subscriptions, transactions] = await Promise.all([
+          listLocalAccounts(),
+          listLocalBudgets(),
+          listLocalGoals(),
+          listLocalSubscriptions(),
+          listLocalTransactions(),
+        ]);
+        if (!active) return;
+        setNotifications(buildNotifications({
+          accounts: accounts.map((account) => ({ id: account.id, currency: account.currency })),
+          budgets,
+          expenses: transactions.filter((transaction) => transaction.transaction_type === "expense"),
+          goals,
+          subscriptions,
+        }));
+      } catch (error) {
+        if (active) {
+          console.error("Unable to load local notifications:", error);
+          setNotifications([]);
+        }
+      } finally {
+        if (active) setNotificationsLoading(false);
+      }
     };
 
     const handleDataChanged = () => {
       if (debounceTimer) clearTimeout(debounceTimer);
-      debounceTimer = setTimeout(loadNotifications, 180);
+      debounceTimer = setTimeout(() => void loadNotifications(), 180);
     };
 
-    loadNotifications();
+    void loadNotifications();
     window.addEventListener("budgetnest:data-changed", handleDataChanged);
     return () => {
       active = false;
       if (debounceTimer) clearTimeout(debounceTimer);
-      requestController?.abort();
       window.removeEventListener("budgetnest:data-changed", handleDataChanged);
     };
-  }, [authReady, user?.id]);
+  }, []);
 
   const visibleNotifications = notifications.filter(
     (item) => !dismissedIds.includes(item.id),

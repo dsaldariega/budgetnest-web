@@ -1,14 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
   AccountBalanceWalletOutlined,
   ArrowDownwardRounded,
   ArrowUpwardRounded,
   EventRepeatRounded,
-  FileDownloadOutlined,
-  FeedbackOutlined,
   RefreshRounded,
   SavingsOutlined,
   ShowChartRounded,
@@ -32,9 +30,6 @@ import {
   Stack,
   Typography,
 } from "@mui/material";
-import { apiRequest } from "@/lib/api";
-import { createClient } from "@/lib/supabase/client";
-import { ensureLocalFinancialData, ensureLocalBudgets, ensureLocalGoals, ensureLocalSubscriptions } from "@/database/migration";
 import { getLocalDatabase, listLocalAccounts, listLocalTransactions, listLocalBudgets, listLocalGoals, listLocalSubscriptions } from "@/database";
 
 type Account = {
@@ -83,28 +78,7 @@ type Subscription = {
   next_billing_date: string;
   is_active: boolean;
 };
-type FeedbackEntry = {
-  id: string; username: string | null; email: string | null; subject: string;
-  category: "bug" | "idea" | "other"; message: string; created_at: string;
-};
 type Period = "month" | "lastMonth" | "90days" | "year";
-
-function feedbackCsvValue(value: unknown) {
-  const text = String(value ?? "");
-  const safe = /^[=+@-]/.test(text) ? `'${text}` : text;
-  return `"${safe.replace(/"/g, '""')}"`;
-}
-function exportFeedbackCsv(rows: FeedbackEntry[]) {
-  const columns: (keyof FeedbackEntry)[] = ["id", "username", "email", "subject", "category", "message", "created_at"];
-  const csv = [columns.map(feedbackCsvValue).join(","), ...rows.map((row) => columns.map((column) => feedbackCsvValue(row[column])).join(","))].join("\r\n");
-  const blob = new Blob(["\uFEFF", csv], { type: "text/csv;charset=utf-8;" });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = `budgetnest-feedback-${new Date().toISOString().slice(0, 10)}.csv`;
-  link.click();
-  URL.revokeObjectURL(url);
-}
 
 const periodOptions: { value: Period; label: string }[] = [
   { value: "month", label: "This month" },
@@ -392,7 +366,6 @@ function CashFlowChart({
 }
 
 export function DashboardManager() {
-  const supabase = useMemo(() => createClient(), []);
   const [now, setNow] = useState<Date | null>(null);
   const [period, setPeriod] = useState<Period>("month");
   const [accounts, setAccounts] = useState<Account[]>([]);
@@ -404,46 +377,19 @@ export function DashboardManager() {
   const [error, setError] = useState("");
   const [defaultCurrency, setDefaultCurrency] = useState("PHP");
   const [currencyFilter, setCurrencyFilter] = useState("preferred");
-  const [isFeedbackAdmin, setIsFeedbackAdmin] = useState(false);
-  const [feedbackRows, setFeedbackRows] = useState<FeedbackEntry[]>([]);
-  const [feedbackLoading, setFeedbackLoading] = useState(false);
-  const [feedbackError, setFeedbackError] = useState("");
-  const loadRequestId = useRef(0);
-  const loadController = useRef<AbortController | null>(null);
-  const currentUserId = useRef<string | null>(null);
 
   const loadData = useCallback(async () => {
-    loadController.current?.abort();
-    const controller = new AbortController();
-    loadController.current = controller;
-    const { signal } = controller;
-    const requestId = ++loadRequestId.current;
     setLoading(true);
     setError("");
-
-    let user: { id: string; email?: string } | null = null;
-    if (supabase) {
-      const { data: { session } } = await supabase.auth.getSession();
-      user = session?.user ?? null;
-    }
-    if (signal.aborted) return;
-    currentUserId.current = user?.id ?? null;
-    setIsFeedbackAdmin(user?.email?.trim().toLowerCase() === "dsaldariega@gmail.com");
-
     try {
-      if (process.env.NEXT_PUBLIC_API_URL) {
-        await ensureLocalFinancialData(() => apiRequest<{ accounts: Array<Record<string, unknown>>; transactions: Array<Record<string, unknown>>; defaultCurrency?: string }>("/accounts", { signal }));
-        await ensureLocalBudgets(() => apiRequest<{ budgets: Array<Record<string, unknown>> }>("/budgets", { signal }));
-        await ensureLocalGoals(() => apiRequest<{ goals: Array<Record<string, unknown>> }>("/goals", { signal }));
-        await ensureLocalSubscriptions(() => apiRequest<{ subscriptions: Array<Record<string, unknown>>; payments: Array<Record<string, unknown>> }>("/subscriptions", { signal }));
-      }
-      if (requestId !== loadRequestId.current || signal.aborted) return;
-
       const [localAccounts, localTransactions, localBudgets, localGoals, localSubscriptions, currencySetting] = await Promise.all([
-        listLocalAccounts(), listLocalTransactions(), listLocalBudgets(), listLocalGoals(),
-        listLocalSubscriptions(), getLocalDatabase().settings.get("defaultCurrency"),
+        listLocalAccounts(),
+        listLocalTransactions(),
+        listLocalBudgets(),
+        listLocalGoals(),
+        listLocalSubscriptions(),
+        getLocalDatabase().settings.get("defaultCurrency"),
       ]);
-      if (requestId !== loadRequestId.current || signal.aborted) return;
       setAccounts(localAccounts as Account[]);
       setTransactions(localTransactions as Transaction[]);
       setBudgets(localBudgets as Budget[]);
@@ -452,68 +398,18 @@ export function DashboardManager() {
       setDefaultCurrency(typeof currencySetting?.value === "string" ? currencySetting.value : "PHP");
       setNow(new Date());
     } catch (loadError) {
-      if (requestId === loadRequestId.current && !signal.aborted) {
-        setError(loadError instanceof Error ? loadError.message : "Unable to load dashboard data.");
-      }
+      setError(loadError instanceof Error ? loadError.message : "Unable to load dashboard data.");
     } finally {
-      if (requestId === loadRequestId.current && !signal.aborted) setLoading(false);
+      setLoading(false);
     }
-  }, [supabase]);
+  }, []);
 
   useEffect(() => {
     void loadData();
-    if (!supabase) {
-      return () => {
-        loadRequestId.current += 1;
-        loadController.current?.abort();
-      };
-    }
-
-    const {
-      data: { subscription },
-    } = supabase.auth.onAuthStateChange((event, session) => {
-      if (event !== "SIGNED_IN" && event !== "SIGNED_OUT") return;
-
-      const nextUserId = session?.user?.id ?? null;
-      if (nextUserId === currentUserId.current) return;
-
-      currentUserId.current = nextUserId;
-      // Only reload when the active user actually changes. Supabase can emit
-      // SIGNED_IN again when a tab becomes active, even for the same session.
-      // Defer Supabase reads until after its auth-state callback has completed.
-      queueMicrotask(() => void loadData());
-    });
-
-    return () => {
-      subscription.unsubscribe();
-      loadRequestId.current += 1;
-      loadController.current?.abort();
-    };
-  }, [loadData, supabase]);
-  useEffect(() => {
     const handleDataChanged = () => void loadData();
     window.addEventListener("budgetnest:data-changed", handleDataChanged);
     return () => window.removeEventListener("budgetnest:data-changed", handleDataChanged);
   }, [loadData]);
-
-  useEffect(() => {
-    if (!isFeedbackAdmin) {
-      setFeedbackRows([]);
-      setFeedbackError("");
-      setFeedbackLoading(false);
-      return;
-    }
-    let cancelled = false;
-    setFeedbackLoading(true);
-    setFeedbackError("");
-    void apiRequest<{ feedback: FeedbackEntry[] }>("/feedback/admin")
-      .then((result) => { if (!cancelled) setFeedbackRows(result.feedback ?? []); })
-      .catch((loadError) => {
-        if (!cancelled) setFeedbackError(loadError instanceof Error ? loadError.message : "Unable to load user feedback.");
-      })
-      .finally(() => { if (!cancelled) setFeedbackLoading(false); });
-    return () => { cancelled = true; };
-  }, [isFeedbackAdmin]);
 
   const accountMap = useMemo(
     () => new Map(accounts.map((account) => [account.id, account])),
@@ -1623,50 +1519,6 @@ export function DashboardManager() {
               
             </Grid>
                       </Grid>
-          {isFeedbackAdmin && (
-            <Paper variant="outlined" sx={{ p: { xs: 2, md: 2.8 }, borderRadius: 1.5 }}>
-              <Stack direction={{ xs: "column", sm: "row" }} alignItems={{ xs: "stretch", sm: "center" }} justifyContent="space-between" spacing={1.5} sx={{ mb: 2 }}>
-                <Stack direction="row" alignItems="center" spacing={1.2}>
-                  <Avatar variant="rounded" sx={{ bgcolor: "action.hover", color: "primary.main" }}><FeedbackOutlined /></Avatar>
-                  <Box>
-                    <Typography fontWeight={700}>User feedback</Typography>
-                    <Typography variant="caption" color="text.secondary">Feedback submitted by BudgetNest users</Typography>
-                  </Box>
-                </Stack>
-                <Stack direction="row" alignItems="center" spacing={1} sx={{ alignSelf: { xs: "flex-start", sm: "center" } }}>
-                  <Chip size="small" label={`${feedbackRows.length} submissions`} />
-                  <Button variant="outlined" size="small" startIcon={<FileDownloadOutlined />} onClick={() => exportFeedbackCsv(feedbackRows)} disabled={feedbackLoading || feedbackRows.length === 0} sx={{ textTransform: "none" }}>
-                    Export CSV
-                  </Button>
-                </Stack>
-              </Stack>
-              {feedbackError && <Alert severity="error" sx={{ mb: 2 }}>{feedbackError}</Alert>}
-              {feedbackLoading ? (
-                <Stack direction="row" alignItems="center" spacing={1} sx={{ py: 2 }}>
-                  <CircularProgress size={18} /><Typography variant="body2" color="text.secondary">Loading feedback…</Typography>
-                </Stack>
-              ) : feedbackRows.length ? (
-                <Stack spacing={0} divider={<Box sx={{ borderBottom: 1, borderColor: "divider" }} />}>
-                  {feedbackRows.slice(0, 5).map((item) => (
-                    <Box key={item.id} sx={{ py: 1.5 }}>
-                      <Stack direction={{ xs: "column", sm: "row" }} justifyContent="space-between" alignItems={{ xs: "flex-start", sm: "center" }} spacing={0.5}>
-                        <Typography fontWeight={700}>{item.subject}</Typography>
-                        <Stack direction="row" spacing={0.8} alignItems="center">
-                          <Chip size="small" variant="outlined" label={item.category === "bug" ? "Bug report" : item.category === "idea" ? "Feature idea" : "Other"} />
-                          <Typography variant="caption" color="text.secondary">{new Date(item.created_at).toLocaleDateString("en-PH", { month: "short", day: "numeric", year: "numeric" })}</Typography>
-                        </Stack>
-                      </Stack>
-                      <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5, whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{item.message}</Typography>
-                      <Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 0.6 }}>{item.username || "User"} · {item.email || "No email"}</Typography>
-                    </Box>
-                  ))}
-                </Stack>
-              ) : (
-                <Typography variant="body2" color="text.secondary" sx={{ py: 2 }}>No feedback submissions yet. New submissions will appear here.</Typography>
-              )}
-              {feedbackRows.length > 5 && <Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 1 }}>Showing the 5 most recent submissions. Export CSV to view all {feedbackRows.length}.</Typography>}
-            </Paper>
-          )}
           {currencies.length > 1 && selectedCurrency === "all" && (
             <Typography variant="caption" color="text.secondary">
               Totals are displayed separately by currency where applicable.

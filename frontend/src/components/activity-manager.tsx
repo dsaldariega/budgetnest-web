@@ -29,8 +29,6 @@ import {
   TextField,
   Typography,
 } from "@mui/material";
-import { apiRequest } from "@/lib/api";
-import { ensureLocalActivity } from "@/database/migration";
 import { listLocalActivity } from "@/database";
 
 type Activity = {
@@ -126,10 +124,6 @@ export function ActivityManager() {
     setLoading(true);
     setError("");
     try {
-      if (process.env.NEXT_PUBLIC_API_URL) {
-        try { await ensureLocalActivity(() => apiRequest<{ activities: Array<Record<string, unknown>> }>("/activity")); }
-        catch (cause) { setError(cause instanceof Error ? "Existing activity could not be imported yet: " + cause.message : "Existing activity could not be imported yet."); }
-      }
       const rows = await listLocalActivity({
         days: periodFilter === "all" ? undefined : Number(periodFilter),
         entityType: entityFilter === "all" ? undefined : entityFilter,
