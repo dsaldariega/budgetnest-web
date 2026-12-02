@@ -7,7 +7,7 @@ import { createCompleteWebCanonicalSnapshot } from "../complete-adapters";
 import { restoreCompleteWebCanonicalSnapshot } from "../complete-import";
 
 test("canonical restore round-trips representative web data", async () => {
-  Object.defineProperty(globalThis, "window", { value: {}, configurable: true });
+  Object.defineProperty(globalThis, "window", { value: { dispatchEvent() {} }, configurable: true });
   await closeLocalDatabase();
   await Dexie.delete("BudgetNest");
   const db = getLocalDatabase();
