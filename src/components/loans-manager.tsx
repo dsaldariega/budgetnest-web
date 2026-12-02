@@ -11,12 +11,11 @@ import {
   MenuItem, Paper, Stack, Table, TableBody, TableCell, TableHead, TableRow,
   TextField, Tooltip, Typography,
 } from "@mui/material";
-import { listLocalAccounts, listLocalLoans, listLocalLoanPayments, saveLocalLoan, updateLocalLoan, removeLocalLoan, saveLocalLoanPayment, removeLocalLoanPayment } from "@/database";
+import { listLocalAccounts, listLocalLoans, listLocalLoanPayments, saveLocalLoan, updateLocalLoan, removeLocalLoan, saveLocalLoanPayment, removeLocalLoanPayment, isLoanCategory, type LoanCategory } from "@/database";
 import { SuccessToast } from "@/components/success-toast";
 
 type Status = "active" | "paid" | "paused";
 type InterestType = "flat_rate" | "reducing_balance";
-type LoanCategory = "personal_cash" | "car_auto" | "housing_mortgage" | "other";
 const loanCategoryOptions: { value: LoanCategory; label: string; createsCashInflow: boolean }[] = [
   { value: "personal_cash", label: "Personal / Cash", createsCashInflow: true },
   { value: "car_auto", label: "Car / Auto", createsCashInflow: false },
@@ -270,8 +269,8 @@ export function LoansManager() {
       const [localAccounts, localLoans, localPayments] = await Promise.all([listLocalAccounts(), listLocalLoans(), listLocalLoanPayments()]);
       if (signal.aborted) return;
       setAccounts(localAccounts.map(a => ({ id:a.id, name:a.name, currency:a.currency, is_archived:a.is_archived })));
-      setLoans(localLoans.map(l => ({ ...l, created_at:l.createdAt })) as Loan[]);
-      setPayments(localPayments.map(p => ({ ...p, created_at:p.createdAt })) as Payment[]);
+      setLoans(localLoans.map(l => ({ ...l, category: isLoanCategory(l.category) ? l.category : "personal_cash", created_at: l.createdAt })));
+      setPayments(localPayments.map(({ createdAt, ...payment }) => ({ ...payment, created_at: createdAt })));
     } catch (cause) {
       if (!signal.aborted) setError(cause instanceof Error ? cause.message : "Unable to load loans.");
     } finally { if (!signal.aborted) setLoading(false); }
@@ -391,7 +390,7 @@ export function LoansManager() {
       </Stack>
     </Stack>
     {loading ? <Paper sx={{ minHeight: 220, display: "grid", placeItems: "center", borderRadius: 1.5 }}><CircularProgress size={28} /></Paper> : filtered.length === 0 ? <Paper variant="outlined" sx={{ p: { xs: 3, md: 5 }, minHeight: 250, display: "grid", placeItems: "center", textAlign: "center", borderRadius: 1.5 }}><Stack alignItems="center" spacing={1.2} sx={{ maxWidth: 410 }}><Avatar variant="rounded" sx={{ width: 58, height: 58, bgcolor: "action.hover", color: "text.secondary" }}><PaymentsRounded fontSize="large" /></Avatar><Typography variant="h6">{loans.length ? "No matching loans" : "Keep your loan details together"}</Typography><Typography color="text.secondary" variant="body2">{loans.length ? "Try adjusting your search or filters." : "Add a loan, record repayments, and see your outstanding principal at a glance."}</Typography>{loans.length === 0 && accounts.some(a => !a.is_archived) && <Button variant="contained" startIcon={<AddRounded />} onClick={openCreate} sx={{ mt: 1 }}>Add your first loan</Button>}</Stack></Paper> : <Stack spacing={2}>
-      {filtered.map(({ loan, loanPayments, principalPaid, interestPaid, paid, remaining, remainingInterest, accruedInterest, account, progress }) => {
+      {filtered.map(({ loan, loanPayments, principalPaid, interestPaid, paid, remaining, remainingInterest, account, progress }) => {
         const currency = account?.currency ?? "PHP";
         const estimate = monthlyEstimate(Number(loan.principal_amount), Number(loan.monthly_interest_rate), Number(loan.term_months), loan.interest_type ?? "reducing_balance");
         const expandedNow = expanded === loan.id;

@@ -119,7 +119,7 @@ function sortObject(value: unknown): unknown {
   );
   return value;
 }
-function isObject(value: unknown): value is Record<string, any> {
+function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 function isIsoDate(value: unknown): value is string {

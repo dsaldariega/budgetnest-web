@@ -86,9 +86,15 @@ export interface SyncConflict extends LocalRecord {
 export type LoanStatus = "active" | "paid" | "paused";
 export type LoanInterestType = "flat_rate" | "reducing_balance";
 export type LoanAllocationMethod = "manual" | "automatic";
+export const LOAN_CATEGORIES = ["personal_cash", "car_auto", "housing_mortgage", "other"] as const;
+export type LoanCategory = typeof LOAN_CATEGORIES[number];
+export function isLoanCategory(value: unknown): value is LoanCategory {
+  return typeof value === "string" && LOAN_CATEGORIES.some(category => category === value);
+}
 export interface LoanRecord extends LocalRecord {
   user_id: string;
   account_id: string;
+  category: LoanCategory;
   name: string;
   principal_amount: number;
   monthly_interest_rate: number;
