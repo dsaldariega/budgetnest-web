@@ -5,10 +5,11 @@ import {
   Alert, Box, Button, CircularProgress, MenuItem, Paper, Stack,
   TextField, ToggleButton, ToggleButtonGroup, Typography,
 } from "@mui/material";
-import { DownloadRounded, FileUploadRounded, PaletteRounded, SettingsRounded } from "@mui/icons-material";
+import { DownloadRounded, FileUploadRounded, PaletteRounded, SettingsRounded, BackupRounded } from "@mui/icons-material";
 import { getLocalDatabase, listLocalAccounts, listLocalTransactions, recordLocalActivity, saveLocalTransaction } from "@/database";
 import { useThemeMode } from "@/components/theme-provider";
 import { GoogleDriveSyncManager } from "@/components/google-drive-sync-manager";
+import { createCompleteWebCanonicalSnapshot } from "@/sync/complete-adapters";
 
 const currencies = [
   { code: "PHP", name: "Philippine Peso" }, { code: "USD", name: "US Dollar" },
@@ -72,11 +73,20 @@ export function LocalSettingsManager() {
   const [importing, setImporting] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [exportingBackup, setExportingBackup] = useState(false);
+  const [recordCounts, setRecordCounts] = useState<Record<string, number>>({});
 
   useEffect(() => {
     let active = true;
-    void getLocalDatabase().settings.get("defaultCurrency").then(setting => {
-      if (active && typeof setting?.value === "string") setCurrency(setting.value);
+    const db = getLocalDatabase();
+    void Promise.all([
+      db.settings.get("defaultCurrency"),
+      Promise.all(db.tables.filter(table => !["syncChanges", "syncConflicts", "guestState"].includes(table.name))
+        .map(async table => [table.name, await table.count()] as const)),
+    ]).then(([setting, counts]) => {
+      if (!active) return;
+      if (typeof setting?.value === "string") setCurrency(setting.value);
+      setRecordCounts(Object.fromEntries(counts));
     }).catch(cause => {
       if (active) setError(cause instanceof Error ? cause.message : "Unable to load settings.");
     }).finally(() => { if (active) setLoading(false); });
@@ -93,6 +103,22 @@ export function LocalSettingsManager() {
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Unable to save currency.");
     } finally { setSaving(false); }
+  }
+
+  async function exportFullBackup() {
+    setExportingBackup(true); setError(""); setNotice("");
+    try {
+      const db = getLocalDatabase();
+      const deviceSetting = await db.settings.get("syncDeviceId");
+      const deviceId = typeof deviceSetting?.value === "string" && deviceSetting.value
+        ? deviceSetting.value : crypto.randomUUID();
+      const snapshot = await createCompleteWebCanonicalSnapshot(deviceId);
+      const filename = "budgetnest-backup-" + new Date().toISOString().slice(0, 10) + ".json";
+      download(filename, JSON.stringify(snapshot, null, 2), "application/json;charset=utf-8");
+      setNotice("Complete BudgetNest backup exported. Keep this file somewhere safe.");
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Unable to create a complete backup. Check your local data for unresolved references.");
+    } finally { setExportingBackup(false); }
   }
 
   async function exportTransactions() {
@@ -213,6 +239,25 @@ export function LocalSettingsManager() {
               <input hidden type="file" accept=".csv,text/csv" onChange={event => void importTransactions(event)} />
             </Button>
           </Stack>
+        </Stack>
+      </Paper>
+      <Paper variant="outlined" sx={{ p: { xs: 2, sm: 3 }, borderRadius: 1.5 }}>
+        <Stack spacing={2}>
+          <Box>
+            <Stack direction="row" spacing={1.2} alignItems="center">
+              <BackupRounded color="primary" />
+              <Typography variant="h6" fontWeight={700}>Full local backup</Typography>
+            </Stack>
+            <Typography variant="body2" color="text.secondary" sx={{ mt: 0.8 }}>
+              Export all supported BudgetNest financial collections into one versioned JSON snapshot. This includes accounts, transactions, budgets, goals and contributions, recurring rules, subscriptions and payments, loans and repayments, activity history, and app preferences. It does not include login credentials or Google authorization tokens.
+            </Typography>
+          </Box>
+          <Button variant="contained" startIcon={exportingBackup ? <CircularProgress size={16} color="inherit" /> : <BackupRounded />} onClick={() => void exportFullBackup()} disabled={exportingBackup}>
+            {exportingBackup ? "Preparing backup…" : "Export complete backup"}
+          </Button>
+          <Typography variant="caption" color="text.secondary">
+            {Object.values(recordCounts).reduce((sum, count) => sum + count, 0).toLocaleString()} local records across {Object.keys(recordCounts).length} local collections. Export is read-only and does not change data on this device.
+          </Typography>
         </Stack>
       </Paper>
       <GoogleDriveSyncManager />
