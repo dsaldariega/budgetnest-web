@@ -15,6 +15,10 @@ test("wrong passphrase and tampered ciphertext are rejected",async()=>{
  const tampered={...result.envelope,payload:{...result.envelope.payload,ciphertext:result.envelope.payload.ciphertext.slice(0,-4)+"AAAA"}};
  await assert.rejects(()=>decryptBackup(tampered,key));
 });
+test("snapshot validation accepts every current local business collection",()=>{
+ const collections={accounts:[],categories:[],recurring_rules:[],transactions:[],budgets:[],goals:[],goal_contributions:[],loans:[],loanPayments:[],subscriptions:[],subscriptionPayments:[],activity:[],settings:[],guestState:[]};
+ assert.doesNotThrow(()=>validateSnapshot(snap(collections)));
+});
 test("snapshot validation rejects unknown collections and malformed records",()=>{
  assert.throws(()=>validateSnapshot(snap({unexpected:[{id:"x"}]} as never)),/Unsupported backup collection/);
  assert.throws(()=>validateSnapshot(snap({accounts:[{name:"missing id"}]})),/Invalid record/);

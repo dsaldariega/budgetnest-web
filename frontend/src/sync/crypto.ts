@@ -67,7 +67,7 @@ export async function unlockWithRecoveryKey(e:EncryptedBackupEnvelope,value:stri
  return importAes(await decrypt(key,e.recoveryWrappedKey,enc.encode(`${e.keyId}:recovery:v1`)));
 }
 export function validateSnapshot(s:BackupSnapshot) {
- const allowed=["accounts","transactions","budgets","goals","loans","loanPayments","subscriptions","subscriptionPayments","activity","settings","guestState"];
+ const allowed=["accounts","categories","recurring_rules","transactions","budgets","goals","goal_contributions","loans","loanPayments","subscriptions","subscriptionPayments","activity","settings","guestState"];
  if(!s||s.format!=="budgetnest.snapshot"||s.version!==1||!s.collections||typeof s.collections!=="object"||Array.isArray(s.collections)) throw new Error("The backup data format is invalid or unsupported.");
  for(const name of Object.keys(s.collections)) {
   if(!allowed.includes(name)||!Array.isArray(s.collections[name])) throw new Error(`Unsupported backup collection: ${name}`);

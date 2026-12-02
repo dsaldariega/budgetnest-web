@@ -1,6 +1,6 @@
 import { getLocalDatabase } from "@/database/local-database";
 import type { BackupSnapshot } from "./crypto";
-const NAMES=["accounts","transactions","budgets","goals","loans","loanPayments","subscriptions","subscriptionPayments","activity","settings","guestState"] as const;
+const NAMES=["accounts","categories","recurring_rules","transactions","budgets","goals","goal_contributions","loans","loanPayments","subscriptions","subscriptionPayments","activity","settings","guestState"] as const;
 export type SyncConflictPayload={collection:string;id:string;local:Record<string,unknown>;remote:Record<string,unknown>};
 export async function createLocalSnapshot():Promise<BackupSnapshot>{
  const db=getLocalDatabase(),setting=await db.settings.get("syncDeviceId"),deviceId=typeof setting?.value==="string"?setting.value:crypto.randomUUID();

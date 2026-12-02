@@ -16,6 +16,28 @@ export function GoogleDriveSyncManager(){
  const s=document.createElement("script");s.src="https://accounts.google.com/gsi/client";s.async=true;s.defer=true;s.onload=init;document.head.appendChild(s);if(window.google?.accounts.oauth2)init();return()=>{active=false;s.remove();};},[]);
  const connect=()=>{if(!CLIENT_ID){setError("Configure NEXT_PUBLIC_GOOGLE_DRIVE_CLIENT_ID in the frontend environment first.");return;}if(!client.current){setError("Google sign-in is still loading.");return;}client.current.requestAccessToken({prompt:"consent"});};
  const refreshConflicts=useCallback(async()=>{const rows=await listPendingSyncConflicts();setConflicts(rows.length);setPending(rows.map(row=>({id:row.id,conflictId:row.conflictId,entityType:row.entityType,entityId:row.entityId,localPayload:row.localPayload,remotePayload:row.remotePayload})));},[]);
+ const restoreFromDrive=useCallback(async()=>{
+  if(busyRef.current)return;
+  if(!token){setError("Connect Google Drive first.");return;}
+  if(!pass&&!recovery){setError("Enter your passphrase or recovery key to unlock the backup.");return;}
+  busyRef.current=true;setBusy(true);setError("");
+  try{
+   const local=await createLocalSnapshot();
+   const hasLocalData=Object.entries(local.collections).some(([name,rows])=>name==="settings"?rows.some(row=>row.id!=="syncDeviceId"&&row.id!=="syncBaseline"):rows.length>0);
+   if(hasLocalData)throw new Error("Restore is available only on an empty local workspace. Use Sync now to merge data with an existing workspace.");
+   const file=await findBudgetNestBackup(token);
+   if(!file)throw new Error("No BudgetNest backup was found in this Google Drive app-data folder.");
+   const remoteEnvelope=envelope(await downloadBudgetNestBackup(token,file.id));
+   const key=pass?await unlockWithPassphrase(remoteEnvelope,pass):await unlockWithRecoveryKey(remoteEnvelope,recovery);
+   const remote=await decryptBackup(remoteEnvelope,key);
+   await applyMergedSnapshot(remote.collections);
+   await saveSyncBaseline(remote.collections);
+   await refreshConflicts();
+   setStatus("Restore completed. Your encrypted Drive backup has been restored to this device.");
+   window.dispatchEvent(new Event("budgetnest:data-changed"));
+  }catch(e){setError(e instanceof Error?e.message:"Unable to restore the Drive backup.");}
+  finally{busyRef.current=false;setBusy(false);}
+ },[token,pass,recovery,refreshConflicts]);
  const sync=useCallback(async()=>{
   if(busyRef.current)return;if(!token){setError("Connect Google Drive first.");return;}if(!pass&&!recovery){setError("Enter your passphrase or recovery key to unlock the backup.");return;}
   busyRef.current=true;setBusy(true);setError("");
@@ -35,12 +57,12 @@ useEffect(()=>{if(!token||(!pass&&!recovery))return;const run=()=>{if(document.v
   <Stack direction="row" spacing={1.2} alignItems="center"><CloudSyncRounded color="primary"/><Box><Typography variant="h6" fontWeight={700}>Encrypted Google Drive backup</Typography><Typography variant="body2" color="text.secondary">Your data is encrypted in this browser before upload. Drive is storage, not your financial database.</Typography></Box></Stack>
   {error&&<Alert severity="error" onClose={()=>setError("")}>{error}</Alert>}
   <Alert severity="warning">Keep your passphrase and downloaded recovery key safe. BudgetNest cannot recover them. Losing both makes the backup unrecoverable.</Alert>
-  <Stack direction={{xs:"column",sm:"row"}} spacing={1}><Button variant="outlined" onClick={connect} disabled={!ready||busy}>{connected?"Reconnect Google Drive":"Connect Google Drive"}</Button><Button variant="contained" startIcon={busy?<CircularProgress size={16} color="inherit"/>:<CloudSyncRounded/>} onClick={()=>void sync()} disabled={busy||!token}>{busy?"Synchronizing…":"Sync now"}</Button></Stack>
+  <Stack direction={{xs:"column",sm:"row"}} spacing={1}><Button variant="outlined" onClick={connect} disabled={!ready||busy}>{connected?"Reconnect Google Drive":"Connect Google Drive"}</Button><Button variant="contained" startIcon={busy?<CircularProgress size={16} color="inherit"/>:<CloudSyncRounded/>} onClick={()=>void sync()} disabled={busy||!token}>{busy?"Working…":"Sync now"}</Button><Button variant="outlined" onClick={()=>void restoreFromDrive()} disabled={busy||!token}>Restore to empty device</Button></Stack>
   <TextField label="Recovery passphrase" type="password" value={pass} onChange={e=>setPass(e.target.value)} helperText="At least 12 characters. Held in page memory only."/>
   <Divider/><Stack direction="row" spacing={1} alignItems="center"><KeyRounded color="action"/><Typography fontWeight={700} variant="subtitle2">Recovery key (optional)</Typography></Stack>
   <TextField label="64-character recovery key" value={recovery} onChange={e=>setRecovery(e.target.value)} helperText="Alternative to your passphrase when restoring an existing backup."/>
   <Typography variant="body2" color="text.secondary">{status}</Typography>
   {conflicts>0&&<Paper variant="outlined" sx={{p:2,borderRadius:1.5}}><Stack spacing={1.5}><Typography fontWeight={700}>Sync conflicts</Typography><Typography variant="body2" color="text.secondary">These records changed on both sides. Choose which version should remain on this device.</Typography>{pending.map(item=><Stack key={item.id} spacing={1}><Typography variant="subtitle2">{item.entityType+" · "+item.entityId}</Typography><Typography variant="caption" color="text.secondary">Local: {JSON.stringify(item.localPayload).slice(0,180)}</Typography><Typography variant="caption" color="text.secondary">Drive: {JSON.stringify(item.remotePayload).slice(0,180)}</Typography><Stack direction="row" spacing={1}><Button size="small" onClick={()=>void resolve(item.conflictId,"keep-local")}>Keep local</Button><Button size="small" onClick={()=>void resolve(item.conflictId,"keep-remote")}>Keep Drive</Button></Stack></Stack>)}</Stack></Paper>}
-  <Typography variant="caption" color="text.secondary">Automatic checks run every 2 minutes while this page is open, visible, and online. Google authorization and the unlock secret must be renewed after reload or expiry.</Typography>
+  <Typography variant="caption" color="text.secondary">Sync checks run every 2 minutes while this page is open, visible, and online. Restore is allowed only when the local workspace is empty. Google authorization and the unlock secret must be renewed after reload or expiry.</Typography>
  </Stack></Paper>;
 }
