@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -197,14 +197,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   const accountFullName = "Guest";
   const accountFirstName = "Guest";
-
-  const pageTitle = useMemo(
-    () =>
-      navGroups
-        .flatMap((group) => group.items)
-        .find((item) => item.href === pathname)?.label ?? "BudgetNest",
-    [pathname],
-  );
 
   const sidebar = (
     <Box
