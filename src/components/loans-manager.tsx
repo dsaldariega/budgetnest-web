@@ -236,10 +236,15 @@ export function LoansManager() {
     } finally { if (!signal.aborted) setLoading(false); }
   }, []);
   useEffect(() => {
-    void loadData();
+    let active = true;
+    queueMicrotask(() => { if (active) void loadData(); });
     const refresh = () => { void loadData(); };
     window.addEventListener("budgetnest:data-changed", refresh);
-    return () => { loadController.current?.abort(); window.removeEventListener("budgetnest:data-changed", refresh); };
+    return () => {
+      active = false;
+      loadController.current?.abort();
+      window.removeEventListener("budgetnest:data-changed", refresh);
+    };
   }, [loadData]);
 
   function openCreate() { setEditing(null); setLoanForm({ ...emptyLoan(), account_id: accounts.find(a => !a.is_archived)?.id ?? "" }); setLoanDialog(true); }

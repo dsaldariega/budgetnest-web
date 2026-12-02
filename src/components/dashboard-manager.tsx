@@ -411,10 +411,15 @@ export function DashboardManager() {
   }, []);
 
   useEffect(() => {
-    void loadData();
+    let active = true;
+    queueMicrotask(() => { if (active) void loadData(); });
     const handleDataChanged = () => void loadData();
     window.addEventListener("budgetnest:data-changed", handleDataChanged);
-    return () => window.removeEventListener("budgetnest:data-changed", handleDataChanged);
+    return () => {
+      active = false;
+      loadSequence.current += 1;
+      window.removeEventListener("budgetnest:data-changed", handleDataChanged);
+    };
   }, [loadData]);
 
   const accountMap = useMemo(
