@@ -70,3 +70,25 @@ test("legacy migration rejects incomplete transfer groups without setting the mi
   );
   assert.equal((await getLocalDatabase().settings.get("local-financial-data-v1"))?.value, undefined);
 });
+
+test("legacy transfer migration preserves archived-account history and paired tombstones", async () => {
+  await closeLocalDatabase();
+  await Dexie.delete("BudgetNest");
+  const createdAt = "2026-11-01T00:00:00.000Z";
+  const updatedAt = "2026-12-01T00:00:00.000Z";
+  const deletedAt = "2026-12-02T00:00:00.000Z";
+  await ensureLocalFinancialData(async () => ({
+    accounts: [
+      { id: "cash", name: "Cash", account_type: "cash", currency: "PHP", opening_balance: 1000, is_archived: true },
+      { id: "bank", name: "Bank", account_type: "bank", currency: "PHP", opening_balance: 0 },
+    ],
+    transactions: [
+      { id: "transfer-out", account_id: "cash", transaction_type: "transfer", amount: 250, transaction_date: "2026-11-01", transfer_group_id: "transfer-archived", transfer_direction: "out", created_at: createdAt, updated_at: updatedAt, deleted_at: deletedAt },
+      { id: "transfer-in", account_id: "bank", transaction_type: "transfer", amount: 250, transaction_date: "2026-11-01", transfer_group_id: "transfer-archived", transfer_direction: "in", created_at: createdAt, updated_at: updatedAt, deleted_at: deletedAt },
+    ],
+  }));
+  const rows = await getLocalDatabase().transactions.toArray();
+  assert.equal(rows.length, 2);
+  assert.ok(rows.every(row => row.deletedAt === deletedAt));
+  assert.ok(rows.every(row => row.createdAt === createdAt && row.updatedAt === updatedAt));
+});

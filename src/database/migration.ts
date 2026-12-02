@@ -52,18 +52,23 @@ export async function ensureLocalFinancialData(loadRemote: () => Promise<RemoteF
       const [sourceAccount, destinationAccount] = await Promise.all([
         db.accounts.get(sourceAccountId), db.accounts.get(destinationAccountId),
       ]);
-      if (!sourceAccount || sourceAccount.deletedAt || sourceAccount.is_archived ||
-          !destinationAccount || destinationAccount.deletedAt || destinationAccount.is_archived ||
-          sourceAccount.currency !== destinationAccount.currency) {
-        throw new Error(`Transfer migration stopped: transfer group ${groupId} does not reference two compatible active accounts.`);
+      const sourceDeletedAt = source.deleted_at == null ? null : String(source.deleted_at);
+      const destinationDeletedAt = destination.deleted_at == null ? null : String(destination.deleted_at);
+      if (!sourceAccount || sourceAccount.deletedAt ||
+          !destinationAccount || destinationAccount.deletedAt ||
+          sourceAccount.currency !== destinationAccount.currency ||
+          sourceDeletedAt !== destinationDeletedAt) {
+        throw new Error(`Transfer migration stopped: transfer group ${groupId} references incompatible accounts or inconsistent deletion state.`);
       }
       for (const [item, direction] of [[source, "out"], [destination, "in"]] as const) {
+        const createdAt = String(item.created_at ?? new Date().toISOString());
         migratedTransfers.push({
           id: String(item.id), account_id: String(item.account_id), transaction_type: "transfer",
           amount, category: null, description: item.description == null ? null : String(item.description),
           transaction_date: String(item.transaction_date), transfer_group_id: groupId,
-          transfer_direction: direction, createdAt: String(item.created_at ?? new Date().toISOString()),
-          updatedAt: new Date().toISOString(),
+          transfer_direction: direction, createdAt,
+          updatedAt: String(item.updated_at ?? createdAt),
+          ...(item.deleted_at == null ? {} : { deletedAt: String(item.deleted_at) }),
         });
       }
     }
