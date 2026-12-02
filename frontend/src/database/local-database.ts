@@ -88,6 +88,7 @@ export type LoanInterestType = "flat_rate" | "reducing_balance";
 export type LoanAllocationMethod = "manual" | "automatic";
 export interface LoanRecord extends LocalRecord {
   user_id: string;
+  category: "personal_cash" | "car_auto" | "housing_mortgage" | "other";
   account_id: string;
   name: string;
   principal_amount: number;
