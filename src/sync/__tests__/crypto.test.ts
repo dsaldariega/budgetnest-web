@@ -27,11 +27,11 @@ test("snapshot validation rejects unknown collections and malformed records",()=
  assert.throws(()=>validateSnapshot(snap({unexpected:[{id:"x"}]} as never)),/Unsupported backup collection/);
  assert.throws(()=>validateSnapshot(snap({accounts:[{id:"missing-fields",createdAt:"2026-12-01T00:00:00.000Z",updatedAt:"2026-12-01T00:00:00.000Z"}]})),/Invalid name/);
 });
-test("baseline merge accepts a one-sided edit without conflict",()=>{const b=snap({accounts:[account("same","Original")]}),l=snap({accounts:[account("same","Local")]}),r=snap({accounts:[{id:"same",name:"Original"}]});const x=mergeSnapshots(l,r,b);assert.deepEqual(x.merged.accounts,l.collections.accounts);assert.equal(x.conflicts.length,0);});
-test("baseline merge reports concurrent edits",()=>{const b=snap({accounts:[{id:"same",name:"Original"}]}),l=snap({accounts:[{id:"same",name:"Local"}]}),r=snap({accounts:[account("same","Remote")]});assert.equal(mergeSnapshots(l,r,b).conflicts.length,1);});
+test("baseline merge accepts a one-sided edit without conflict",()=>{const b=snap({accounts:[account("same","Original")]}),l=snap({accounts:[account("same","Local")]}),r=snap({accounts:[account("same","Original")]});const x=mergeSnapshots(l,r,b);assert.deepEqual(x.merged.accounts,l.collections.accounts);assert.equal(x.conflicts.length,0);});
+test("baseline merge reports concurrent edits",()=>{const b=snap({accounts:[account("same","Original")]}),l=snap({accounts:[account("same","Local")]}),r=snap({accounts:[account("same","Remote")]});assert.equal(mergeSnapshots(l,r,b).conflicts.length,1);});
 test("independent records merge and divergent same-id edits become conflicts",()=>{
- const local=snap({accounts:[{id:"same",name:"Local"},{id:"local",name:"Local"}]});
- const remote=snap({accounts:[{id:"same",name:"Remote"},{id:"remote",name:"Remote"}]});
+ const local=snap({accounts:[account("same","Local"),account("local","Local")]});
+ const remote=snap({accounts:[account("same","Remote"),account("remote","Remote")]});
  const merged=mergeSnapshots(local,remote);
  assert.equal(merged.merged.accounts.length,3);
  assert.equal(merged.conflicts.length,1);
@@ -40,13 +40,13 @@ test("independent records merge and divergent same-id edits become conflicts",()
 test("delete tombstones propagate when only one side changed from baseline",()=>{
  const baseline=snap({accounts:[account("same","Cash")]});
  const local=snap({accounts:[account("same","Cash",{deletedAt:"2026-12-02T00:00:00.000Z"})]});
- const remote=snap({accounts:[{id:"same",name:"Cash"}]});
+ const remote=snap({accounts:[account("same","Cash")]});
  const merged=mergeSnapshots(local,remote,baseline);
  assert.equal(merged.conflicts.length,0);
  assert.equal(merged.merged.accounts[0].deletedAt,"2026-12-02T00:00:00.000Z");
 });
 test("identical tombstones do not create a conflict",()=>{
- const baseline=snap({accounts:[{id:"same",name:"Cash"}]});
+ const baseline=snap({accounts:[account("same","Cash")]});
  const tombstone=account("same","Cash",{deletedAt:"2026-12-02T00:00:00.000Z"});
  const result=mergeSnapshots(snap({accounts:[tombstone]}),snap({accounts:[tombstone]}),baseline);
  assert.equal(result.conflicts.length,0);
