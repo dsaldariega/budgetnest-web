@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
   AccountBalanceWalletOutlined,
@@ -379,8 +379,10 @@ export function DashboardManager() {
   const [error, setError] = useState("");
   const [defaultCurrency, setDefaultCurrency] = useState("PHP");
   const [currencyFilter, setCurrencyFilter] = useState("preferred");
+  const loadSequence = useRef(0);
 
   const loadData = useCallback(async () => {
+    const requestId = ++loadSequence.current;
     try {
       const [localAccounts, localTransactions, localBudgets, localGoals, localGoalContributions, localSubscriptions, currencySetting] = await Promise.all([
         listLocalAccounts(),
@@ -391,6 +393,7 @@ export function DashboardManager() {
         listLocalSubscriptions(),
         getLocalDatabase().settings.get("defaultCurrency"),
       ]);
+      if (requestId !== loadSequence.current) return;
       setError("");
       setAccounts(localAccounts as Account[]);
       setTransactions(localTransactions as Transaction[]);
@@ -401,9 +404,9 @@ export function DashboardManager() {
       setDefaultCurrency(typeof currencySetting?.value === "string" ? currencySetting.value : "PHP");
       setNow(new Date());
     } catch (loadError) {
-      setError(loadError instanceof Error ? loadError.message : "Unable to load dashboard data.");
+      if (requestId === loadSequence.current) setError(loadError instanceof Error ? loadError.message : "Unable to load dashboard data.");
     } finally {
-      setLoading(false);
+      if (requestId === loadSequence.current) setLoading(false);
     }
   }, []);
 
@@ -455,8 +458,8 @@ export function DashboardManager() {
           return sum - Number(t.amount);
         }, 0),
   }));
-  const range = now ? getRange(period, now) : null;
-  const periodTransactions = range
+  const range = useMemo(() => now ? getRange(period, now) : null, [period, now]);
+  const periodTransactions = useMemo(() => range
     ? transactions.filter(
         (t) =>
           t.transaction_date >= range.start &&
@@ -465,7 +468,7 @@ export function DashboardManager() {
           (selectedCurrency === "all" ||
             accountMap.get(t.account_id)?.currency === selectedCurrency),
       )
-    : [];
+    : [], [range, transactions, selectedCurrency, accountMap]);
   const income = periodTransactions
     .filter((t) => t.transaction_type === "income")
     .reduce((sum, t) => sum + Number(t.amount), 0);

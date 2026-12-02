@@ -119,20 +119,23 @@ export function ActivityManager() {
   const [search, setSearch] = useState("");
   const [entityFilter, setEntityFilter] = useState("all");
   const [periodFilter, setPeriodFilter] = useState("30");
+  const loadSequence = useRef(0);
 
   const load = useCallback(async () => {
+    const requestId = ++loadSequence.current;
     try {
       const rows = await listLocalActivity({
         days: periodFilter === "all" ? undefined : Number(periodFilter),
         entityType: entityFilter === "all" ? undefined : entityFilter,
         limit: 500,
       });
+      if (requestId !== loadSequence.current) return;
       setError("");
       setItems(rows as Activity[]);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Unable to load activity.");
+      if (requestId === loadSequence.current) setError(cause instanceof Error ? cause.message : "Unable to load activity.");
     } finally {
-      setLoading(false);
+      if (requestId === loadSequence.current) setLoading(false);
     }
   }, [entityFilter, periodFilter]);
   useEffect(() => {

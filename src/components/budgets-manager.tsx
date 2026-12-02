@@ -464,6 +464,7 @@ export function BudgetsManager() {
       const [localAccounts, localTransactions, localBudgets] = await Promise.all([
         listLocalAccounts(), listLocalTransactions(), listLocalBudgets(),
       ]);
+      if (signal.aborted) return;
       setAccounts(localAccounts as Account[]);
       setBudgets(localBudgets.map(row => ({ ...row, created_at: row.createdAt })) as Budget[]);
       setError("");

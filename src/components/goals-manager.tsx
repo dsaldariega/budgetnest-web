@@ -127,6 +127,7 @@ export function GoalsManager() {
       const [localAccounts, localGoals, localContributions] = await Promise.all([
         listLocalAccounts(), listLocalGoals(), listLocalGoalContributions(),
       ]);
+      if (signal.aborted) return;
       setError("");
       setAccounts(localAccounts as Account[]);
       setGoals(localGoals.map(row => ({ ...row, created_at: row.createdAt })) as Goal[]);

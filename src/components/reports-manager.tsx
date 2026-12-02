@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowDownwardRounded,
   ArrowUpwardRounded,
@@ -68,19 +68,22 @@ export function ReportsManager() {
   const [report, setReport] = useState<FinancialReport | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const loadSequence = useRef(0);
 
   const load = useCallback(async () => {
+    const requestId = ++loadSequence.current;
     try {
       const [accounts, transactions] = await Promise.all([
         listLocalAccounts(),
         listLocalTransactions(),
       ]);
+      if (requestId !== loadSequence.current) return;
       setError("");
       setReport(buildFinancialReport(accounts, transactions, period, new Date()));
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Unable to load financial reports.");
+      if (requestId === loadSequence.current) setError(cause instanceof Error ? cause.message : "Unable to load financial reports.");
     } finally {
-      setLoading(false);
+      if (requestId === loadSequence.current) setLoading(false);
     }
   }, [period]);
 
