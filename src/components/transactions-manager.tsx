@@ -402,8 +402,9 @@ export function TransactionsManager() {
     }
   }, []);
   useEffect(() => {
-    void loadData();
-    return () => loadController.current?.abort();
+    let active = true;
+    queueMicrotask(() => { if (active) void loadData(); });
+    return () => { active = false; loadController.current?.abort(); };
   }, [loadData]);
 
   function openCreate() {

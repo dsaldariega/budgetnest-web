@@ -162,8 +162,9 @@ export function SubscriptionsManager() {
     }
   }, []);
   useEffect(() => {
-    void loadData();
-    return () => loadController.current?.abort();
+    let active = true;
+    queueMicrotask(() => { if (active) void loadData(); });
+    return () => { active = false; loadController.current?.abort(); };
   }, [loadData]);
 
   const accountById = useMemo(() => new Map(accounts.map(a => [a.id, a])), [accounts]);

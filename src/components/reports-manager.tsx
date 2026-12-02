@@ -88,10 +88,15 @@ export function ReportsManager() {
   }, [period]);
 
   useEffect(() => {
-    void load();
+    let active = true;
+    queueMicrotask(() => { if (active) void load(); });
     const handleDataChanged = () => void load();
     window.addEventListener("budgetnest:data-changed", handleDataChanged);
-    return () => window.removeEventListener("budgetnest:data-changed", handleDataChanged);
+    return () => {
+      active = false;
+      loadSequence.current += 1;
+      window.removeEventListener("budgetnest:data-changed", handleDataChanged);
+    };
   }, [load]);
 
   const currencies = useMemo(
