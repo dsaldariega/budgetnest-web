@@ -268,12 +268,6 @@ function BudgetDialog({
 }) {
   const [form, setForm] = useState(initial);
   const [formError, setFormError] = useState("");
-  useEffect(() => {
-    if (open) {
-      setForm(initial);
-      setFormError("");
-    }
-  }, [initial, open]);
   function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const amount = Number(form.amount);
@@ -974,7 +968,7 @@ export function BudgetsManager() {
           <DeleteOutlineRounded fontSize="small" sx={{ mr: 1 }} /> Delete budget
         </MenuItem>
       </Menu>
-      <BudgetDialog
+      {dialogOpen && <BudgetDialog
         open={dialogOpen}
         accounts={accounts.filter(
           (a) => !a.is_archived || a.id === editing?.account_id,
@@ -983,7 +977,7 @@ export function BudgetsManager() {
         saving={saving}
         onClose={() => setDialogOpen(false)}
         onSave={saveBudget}
-      />
+      />}
       <Dialog
         scroll="paper"
         open={Boolean(deleteTarget)}

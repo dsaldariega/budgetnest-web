@@ -68,7 +68,6 @@ function SubscriptionDialog({
 }) {
   const [form, setForm] = useState(initial);
   const [formError, setFormError] = useState("");
-  useEffect(() => { if (open) { setForm(initial); setFormError(""); } }, [initial, open]);
   function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const amount = Number(form.amount);
@@ -344,7 +343,7 @@ export function SubscriptionsManager() {
         <Divider />
         <MenuItem sx={{ color: "error.main" }} onClick={() => { if (menu) { setDeleteTarget(menu.subscription); setMenu(null); } }}><DeleteOutlineRounded fontSize="small" sx={{ mr: 1 }} />Delete</MenuItem>
       </Menu>
-      <SubscriptionDialog open={dialogOpen} accounts={accounts} initial={form} saving={saving} onClose={() => setDialogOpen(false)} onSave={saveSubscription} />
+      {dialogOpen && <SubscriptionDialog open={dialogOpen} accounts={accounts} initial={form} saving={saving} onClose={() => setDialogOpen(false)} onSave={saveSubscription} />}
       <Dialog scroll="paper" open={Boolean(paymentTarget)} onClose={saving ? undefined : () => setPaymentTarget(null)} fullWidth maxWidth="xs">
         <DialogTitle sx={{ fontWeight: 700 }}>Record subscription payment</DialogTitle>
         <DialogContent><Stack spacing={2} sx={{ pt: 1 }}>

@@ -47,7 +47,6 @@ function GoalDialog({
 }) {
   const [form, setForm] = useState(initial);
   const [formError, setFormError] = useState("");
-  useEffect(() => { if (open) { setForm(initial); setFormError(""); } }, [initial, open]);
   function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const target = Number(form.target_amount);
@@ -297,7 +296,7 @@ export function GoalsManager() {
         </Stack></DialogContent>
         <DialogActions sx={{ px: 3, pb: 2.5 }}><Button color="inherit" onClick={() => setContributionTarget(null)} disabled={saving}>Cancel</Button><Button variant="contained" onClick={() => void addContribution()} disabled={saving || !contributionAmount || Number(contributionAmount) <= 0}>{saving ? <CircularProgress size={18} color="inherit" /> : "Record contribution"}</Button></DialogActions>
       </Dialog>
-      <GoalDialog open={dialogOpen} accounts={accounts.filter(a => !a.is_archived || a.id === editing?.account_id)} initial={form} saving={saving} onClose={() => setDialogOpen(false)} onSave={saveGoal} />
+      {dialogOpen && <GoalDialog open={dialogOpen} accounts={accounts.filter(a => !a.is_archived || a.id === editing?.account_id)} initial={form} saving={saving} onClose={() => setDialogOpen(false)} onSave={saveGoal} />}
       <Dialog scroll="paper" open={Boolean(deleteTarget)} onClose={() => !saving && setDeleteTarget(null)} maxWidth="xs" fullWidth>
         <DialogTitle sx={{ fontWeight: 700 }}>Delete this savings goal?</DialogTitle>
         <DialogContent><Typography variant="body2" color="text.secondary">This removes the goal and its progress record. Your account balance and transactions will not be affected.</Typography></DialogContent>

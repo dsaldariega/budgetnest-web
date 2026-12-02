@@ -126,13 +126,6 @@ function AccountDialog({
   const [form, setForm] = useState(initialValue);
   const [formError, setFormError] = useState("");
 
-  useEffect(() => {
-    if (open) {
-      setForm(initialValue);
-      setFormError("");
-    }
-  }, [initialValue, open]);
-
   function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const name = form.name.trim();
@@ -699,13 +692,13 @@ export function AccountsManager() {
         </MenuItem>
       </Menu>
 
-      <AccountDialog
+      {dialogOpen && <AccountDialog
         open={dialogOpen}
         initialValue={formSeed}
         saving={saving}
         onClose={() => setDialogOpen(false)}
         onSave={saveAccount}
-      />
+      />}
 
       <Dialog
         scroll="paper"

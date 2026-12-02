@@ -92,7 +92,6 @@ function LoanDialog({ open, accounts, initial, saving, onClose, onSave }: {
 }) {
   const [form, setForm] = useState(initial);
   const [formError, setFormError] = useState("");
-  useEffect(() => { if (open) { setForm(initial); setFormError(""); } }, [initial, open]);
   function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const principal = Number(form.principal_amount), rate = Number(form.monthly_interest_rate), months = Number(form.term_months);
@@ -143,17 +142,13 @@ function PaymentDialog({ open, loan, currency, remainingPrincipal, accruedIntere
   accruedInterest: number; flatInterestAccrued: number; totalInterestPaid: number; lastPaymentDate: string;
   hasPayments: boolean; saving: boolean; onClose: () => void; onSave: (value: PaymentForm) => void;
 }) {
-  const [form, setForm] = useState<PaymentForm>(emptyPayment());
+  const [form, setForm] = useState<PaymentForm>(() => {
+    const firstDueDate = loan ? calculateLoanDueDate(loan.start_date, 1) : today();
+    const nextDueDate = hasPayments ? calculateLoanDueDate(lastPaymentDate, 1) : firstDueDate;
+    const defaultDate = nextDueDate > today() ? nextDueDate : today();
+    return { ...emptyPayment(), payment_date: defaultDate };
+  });
   const [formError, setFormError] = useState("");
-  useEffect(() => {
-    if (open) {
-      const firstDueDate = loan ? calculateLoanDueDate(loan.start_date, 1) : today();
-      const nextDueDate = hasPayments ? calculateLoanDueDate(lastPaymentDate, 1) : firstDueDate;
-      const defaultDate = nextDueDate > today() ? nextDueDate : today();
-      setForm({ ...emptyPayment(), payment_date: defaultDate });
-      setFormError("");
-    }
-  }, [open, loan?.id, loan?.start_date, lastPaymentDate, hasPayments]);
   const amount = Number(form.amount) || 0;
   const previewDate = form.payment_date < lastPaymentDate ? lastPaymentDate : form.payment_date || lastPaymentDate;
   const preview = loan
@@ -393,8 +388,8 @@ export function LoansManager() {
       {menu?.loan.status === "paid" && <MenuItem onClick={() => menu && void setStatus(menu.loan, "active")}>Reopen loan</MenuItem>}
       <Divider /><MenuItem sx={{ color: "error.main" }} onClick={() => { setDeleteTarget(menu?.loan ?? null); setMenu(null); }}><DeleteOutlineRounded fontSize="small" sx={{ mr: 1 }} /> Delete loan</MenuItem>
     </Menu>
-    <LoanDialog open={loanDialog} accounts={accounts.filter(a => !a.is_archived || a.id === editing?.account_id)} initial={loanForm} saving={saving} onClose={() => setLoanDialog(false)} onSave={saveLoan} />
-    <PaymentDialog open={paymentDialog} loan={paymentLoan} currency={accountById.get(paymentLoan?.account_id ?? "")?.currency ?? "PHP"} remainingPrincipal={paymentLoan ? paymentSnapshot(paymentLoan, payments.filter(p => p.loan_id === paymentLoan.id)).remainingPrincipal : 0} accruedInterest={paymentLoan ? paymentSnapshot(paymentLoan, payments.filter(p => p.loan_id === paymentLoan.id)).accruedInterest : 0} flatInterestAccrued={paymentLoan ? paymentSnapshot(paymentLoan, payments.filter(p => p.loan_id === paymentLoan.id)).flatInterestAccrued : 0} totalInterestPaid={paymentLoan ? paymentSnapshot(paymentLoan, payments.filter(p => p.loan_id === paymentLoan.id)).totalInterestPaid : 0} lastPaymentDate={paymentLoan ? paymentSnapshot(paymentLoan, payments.filter(p => p.loan_id === paymentLoan.id)).lastPaymentDate : today()} hasPayments={paymentLoan ? payments.some(p => p.loan_id === paymentLoan.id) : false} saving={saving} onClose={() => { setPaymentDialog(false); setPaymentLoan(null); }} onSave={recordPayment} />
+    {loanDialog && <LoanDialog open={loanDialog} accounts={accounts.filter(a => !a.is_archived || a.id === editing?.account_id)} initial={loanForm} saving={saving} onClose={() => setLoanDialog(false)} onSave={saveLoan} />}
+    {paymentDialog && <PaymentDialog open={paymentDialog} loan={paymentLoan} currency={accountById.get(paymentLoan?.account_id ?? "")?.currency ?? "PHP"} remainingPrincipal={paymentLoan ? paymentSnapshot(paymentLoan, payments.filter(p => p.loan_id === paymentLoan.id)).remainingPrincipal : 0} accruedInterest={paymentLoan ? paymentSnapshot(paymentLoan, payments.filter(p => p.loan_id === paymentLoan.id)).accruedInterest : 0} flatInterestAccrued={paymentLoan ? paymentSnapshot(paymentLoan, payments.filter(p => p.loan_id === paymentLoan.id)).flatInterestAccrued : 0} totalInterestPaid={paymentLoan ? paymentSnapshot(paymentLoan, payments.filter(p => p.loan_id === paymentLoan.id)).totalInterestPaid : 0} lastPaymentDate={paymentLoan ? paymentSnapshot(paymentLoan, payments.filter(p => p.loan_id === paymentLoan.id)).lastPaymentDate : today()} hasPayments={paymentLoan ? payments.some(p => p.loan_id === paymentLoan.id) : false} saving={saving} onClose={() => { setPaymentDialog(false); setPaymentLoan(null); }} onSave={recordPayment} />}
     <Dialog scroll="paper" open={Boolean(deleteTarget)} onClose={() => !saving && setDeleteTarget(null)} maxWidth="xs" fullWidth><DialogTitle sx={{ fontWeight: 700 }}>Delete this loan?</DialogTitle><DialogContent><Typography variant="body2" color="text.secondary">This also deletes its repayment history. Your account transactions and balance will not be changed.</Typography></DialogContent><DialogActions sx={{ px: 3, pb: 2.5 }}><Button color="inherit" onClick={() => setDeleteTarget(null)} disabled={saving}>Cancel</Button><Button color="error" variant="contained" onClick={() => void deleteLoan()} disabled={saving}>{saving ? <CircularProgress size={18} color="inherit" /> : "Delete"}</Button></DialogActions></Dialog>
     <Dialog scroll="paper" open={Boolean(paymentDeleteTarget)} onClose={() => !saving && setPaymentDeleteTarget(null)} maxWidth="xs" fullWidth><DialogTitle sx={{ fontWeight: 700 }}>Delete this payment?</DialogTitle><DialogContent><Typography variant="body2" color="text.secondary">The outstanding principal and loan status will be recalculated from the remaining payment records.</Typography></DialogContent><DialogActions sx={{ px: 3, pb: 2.5 }}><Button color="inherit" onClick={() => setPaymentDeleteTarget(null)} disabled={saving}>Cancel</Button><Button color="error" variant="contained" onClick={() => void deletePayment()} disabled={saving}>{saving ? <CircularProgress size={18} color="inherit" /> : "Delete payment"}</Button></DialogActions></Dialog>
   </Stack>;

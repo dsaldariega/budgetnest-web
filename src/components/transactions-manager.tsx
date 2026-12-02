@@ -161,12 +161,6 @@ function TransactionDialog({
 }) {
   const [form, setForm] = useState(initial);
   const [formError, setFormError] = useState("");
-  useEffect(() => {
-    if (open) {
-      setForm(initial);
-      setFormError("");
-    }
-  }, [initial, open]);
   const availableDestinations = accounts.filter(
     (a) => a.id !== form.account_id,
   );
@@ -1032,14 +1026,14 @@ export function TransactionsManager() {
           {menu?.transaction.transfer_group_id ? " transfer" : " transaction"}
         </MenuItem>
       </Menu>
-      <TransactionDialog
+      {dialogOpen && <TransactionDialog
         open={dialogOpen}
         accounts={activeAccounts}
         initial={form}
         saving={saving}
         onClose={() => setDialogOpen(false)}
         onSave={saveTransaction}
-      />
+      />}
       <Dialog
         scroll="paper"
         open={Boolean(deleteTarget)}
