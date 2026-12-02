@@ -15,6 +15,9 @@ import {
   saveLocalSubscription,
   saveLocalSubscriptionPayment,
   removeLocalSubscriptionPayment,
+  saveLocalAccount,
+  saveLocalTransaction,
+  saveLocalTransfer,
 } from "../repository";
 
 Object.defineProperty(globalThis, "window", { value: { dispatchEvent: () => true }, configurable: true });
@@ -113,4 +116,66 @@ test("budget and goal repositories persist records and append activity", async (
   const actions = (await listLocalActivity()).map(item => item.action);
   assert.ok(actions.includes("budget.created"));
   assert.ok(actions.includes("goal.created"));
+});
+
+
+test("account deletion tombstones account-owned records and both sides of transfers", async () => {
+  const account = await saveLocalAccount({
+    name: "Primary wallet", account_type: "cash", currency: "PHP",
+    opening_balance: 1000, is_archived: false,
+  }, false);
+  const other = await saveLocalAccount({
+    name: "Savings", account_type: "bank", currency: "PHP",
+    opening_balance: 0, is_archived: false,
+  }, false);
+  const transfer = await saveLocalTransfer({
+    account_id: account.id, transaction_type: "transfer", amount: 250,
+    category: null, description: "Move funds", transaction_date: "2026-12-02",
+    destinationAccountId: other.id,
+  });
+  await saveLocalTransaction({
+    account_id: account.id, transaction_type: "expense", amount: 50,
+    category: "Food", description: "Lunch", transaction_date: "2026-12-02",
+    transfer_group_id: null, transfer_direction: null,
+  }, false);
+  const db = getLocalDatabase();
+  const now = new Date().toISOString();
+  await db.budgets.put({ id: "budget-a", user_id: "local", account_id: account.id, name: "Food", category: "Food", amount: 100, period: "monthly", start_date: "2026-12-01", end_date: null, createdAt: now, updatedAt: now });
+  await db.goals.put({ id: "goal-a", user_id: "local", account_id: account.id, name: "Emergency", target_amount: 1000, current_amount: 100, target_date: null, status: "active", createdAt: now, updatedAt: now });
+  await db.goal_contributions.put({ id: "contribution-a", goal_id: "goal-a", amount: 100, contributed_at: now, note: null, createdAt: now, updatedAt: now });
+  await db.loans.put({ id: "loan-a", user_id: "local", account_id: account.id, name: "Loan", principal_amount: 1000, monthly_interest_rate: 0, interest_type: "flat_rate", term_months: 1, start_date: "2026-12-01", due_date: null, notes: null, status: "active", createdAt: now, updatedAt: now });
+  await db.loanPayments.put({ id: "loan-payment-a", user_id: "local", loan_id: "loan-a", amount: 100, principal_paid: 100, interest_paid: 0, payment_date: "2026-12-02", notes: null, allocation_method: "automatic", createdAt: now, updatedAt: now });
+  await db.subscriptions.put({ id: "subscription-a", user_id: "local", account_id: account.id, name: "Service", amount: 100, billing_frequency: "monthly", next_billing_date: "2027-01-01", category: null, notes: null, is_active: true, createdAt: now, updatedAt: now });
+  await db.subscriptionPayments.put({ id: "subscription-payment-a", user_id: "local", subscription_id: "subscription-a", amount: 100, billing_date: "2026-12-01", paid_date: "2026-12-02", notes: null, createdAt: now, updatedAt: now });
+  await db.recurring_rules.put({ id: "recurring-a", name: "Salary", type: "income", amount: 1000, account_id: account.id, category_id: "salary", frequency: "monthly", interval_count: 1, start_date: "2026-12-01", next_occurrence_date: "2027-01-01", end_date: null, is_active: true, notes: null, createdAt: now, updatedAt: now });
+
+  const { deleteLocalAccount } = await import("../account-repository");
+  const impact = await deleteLocalAccount(account.id);
+  assert.deepEqual(impact, {
+    transactions: 3, budgets: 1, goals: 1, goalContributions: 1,
+    loans: 1, loanPayments: 1, subscriptions: 1, subscriptionPayments: 1, recurringRules: 1,
+  });
+  assert.ok((await db.accounts.get(account.id))?.deletedAt);
+  assert.ok((await db.transactions.get(transfer.source.id))?.deletedAt);
+  assert.ok((await db.transactions.get(transfer.destination.id))?.deletedAt);
+  assert.ok((await db.transactions.toArray()).find(row => row.account_id === account.id && row.transaction_type === "expense")?.deletedAt);
+  assert.ok((await db.budgets.get("budget-a"))?.deletedAt);
+  assert.ok((await db.goals.get("goal-a"))?.deletedAt);
+  assert.ok((await db.goal_contributions.get("contribution-a"))?.deletedAt);
+  assert.ok((await db.loans.get("loan-a"))?.deletedAt);
+  assert.ok((await db.loanPayments.get("loan-payment-a"))?.deletedAt);
+  assert.ok((await db.subscriptions.get("subscription-a"))?.deletedAt);
+  assert.ok((await db.subscriptionPayments.get("subscription-payment-a"))?.deletedAt);
+  assert.ok((await db.recurring_rules.get("recurring-a"))?.deletedAt);
+  assert.ok(await db.accounts.get(other.id));
+});
+
+test("transaction create rejects invalid amount and unavailable account", async () => {
+  const { saveLocalAccount } = await import("../repository");
+  const account = await saveLocalAccount({ name: "Cash", account_type: "cash", currency: "PHP", opening_balance: 0, is_archived: true }, false);
+  await assert.rejects(() => saveLocalTransaction({
+    account_id: account.id, transaction_type: "expense", amount: 0,
+    category: "Food", description: null, transaction_date: "2026-12-02",
+    transfer_group_id: null, transfer_direction: null,
+  }), /active account|amount/i);
 });

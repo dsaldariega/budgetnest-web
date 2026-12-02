@@ -39,8 +39,8 @@ import {
   Tooltip,
   Typography,
 } from "@mui/material";
-import { apiRequest } from "@/lib/api";
-import { ensureLocalFinancialData, listLocalAccounts, listLocalTransactions, saveLocalAccount, updateLocalAccount, removeLocalAccount, getLocalDatabase } from "@/database";
+import { listLocalAccounts, listLocalTransactions, saveLocalAccount, updateLocalAccount, getLocalDatabase } from "@/database";
+import { deleteLocalAccount } from "@/database/account-repository";
 import { SuccessToast } from "@/components/success-toast";
 
 type AccountType =
@@ -260,7 +260,6 @@ export function AccountsManager() {
     setLoading(true);
     setError("");
     try {
-      await ensureLocalFinancialData(async () => apiRequest<{ accounts: Account[]; transactions: BalanceTransaction[]; defaultCurrency?: string }>("/accounts", { signal }));
       if (signal.aborted) return;
       const [localAccounts, localTransactions] = await Promise.all([listLocalAccounts(), listLocalTransactions()]);
       setAccounts(localAccounts.map((a) => ({ ...a, created_at: a.createdAt })) as Account[]);
@@ -353,12 +352,7 @@ export function AccountsManager() {
     setSaving(true);
     setError("");
     try {
-      await apiRequest<void>(
-        `/accounts/${encodeURIComponent(deleteTarget.id)}`,
-        {
-          method: "DELETE",
-        },
-      );
+      await deleteLocalAccount(deleteTarget.id);
       setDeleteTarget(null);
       setNotice("Account deleted.");
       await loadAccounts();
@@ -721,9 +715,10 @@ export function AccountsManager() {
         <DialogTitle fontWeight={700}>Delete this account?</DialogTitle>
         <DialogContent>
           <Typography color="text.secondary" variant="body2">
-            You are about to delete <strong>{deleteTarget?.name}</strong>.
-            Accounts with linked transactions, budgets, goals, loans, or
-            subscriptions cannot be deleted. You can archive them instead.
+            You are about to permanently remove <strong>{deleteTarget?.name}</strong> from this browser's active data.
+            Its transactions (including both sides of transfers), budgets, savings goals and contributions,
+            loans and payments, subscriptions and payments, and recurring rules will also be removed.
+            This is a local-only action; deleted records are retained as tombstones for backup/sync integrity.
           </Typography>
         </DialogContent>
         <DialogActions sx={{ px: 3, pb: 2.5 }}>

@@ -45,8 +45,7 @@ import {
   Tooltip,
   Typography,
 } from "@mui/material";
-import { apiRequest } from "@/lib/api";
-import { ensureLocalFinancialData, listLocalAccounts, listLocalTransactions, saveLocalTransaction, saveLocalTransfer, updateLocalTransaction, removeLocalTransaction } from "@/database";
+import { listLocalAccounts, listLocalTransactions, saveLocalTransaction, saveLocalTransfer, updateLocalTransaction, removeLocalTransaction } from "@/database";
 import { SuccessToast } from "@/components/success-toast";
 
 type TransactionType = "income" | "expense" | "transfer";
@@ -393,7 +392,6 @@ export function TransactionsManager() {
     setLoading(true);
     setError("");
     try {
-      await ensureLocalFinancialData(async () => apiRequest<{ accounts: Account[]; transactions: Transaction[] }>("/transactions", { signal }));
       if (signal.aborted) return;
       const [localAccounts, localTransactions] = await Promise.all([listLocalAccounts(), listLocalTransactions()]);
       setAccounts(localAccounts.map((a) => ({ ...a, created_at: a.createdAt })) as Account[]);

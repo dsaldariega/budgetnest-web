@@ -62,10 +62,91 @@ export async function saveLocalAccount(input: AccountInput, recordActivity = tru
 export async function updateLocalAccount(id: string, patch: Partial<Omit<AccountRecord, "id" | "createdAt" | "updatedAt">>) { const row = await new LocalRepository(getLocalDatabase().accounts).update(id, patch); await recordLocalActivity(patch.is_archived !== undefined ? "account.archived" : "account.updated", "account", row.id, { name: row.name, is_archived: row.is_archived }); return row; }
 export async function removeLocalAccount(id: string) { const row = await getLocalDatabase().accounts.get(id); await new LocalRepository(getLocalDatabase().accounts).remove(id); if (row && !row.deletedAt) await recordLocalActivity("account.deleted", "account", id, { name: row.name }); }
 export async function listLocalTransactions(includeDeleted = false) { return new LocalRepository(getLocalDatabase().transactions).list(includeDeleted); }
-export async function saveLocalTransaction(input: TransactionInput, recordActivity = true) { const { id, ...rest } = input; const row = await new LocalRepository(getLocalDatabase().transactions).put({ id: id || newId(), ...rest }); if (recordActivity) await recordLocalActivity("transaction.created", "transaction", row.id, { amount: row.amount, transaction_type: row.transaction_type }); return row; }
-export async function updateLocalTransaction(id: string, patch: Partial<Omit<TransactionRecord, "id" | "createdAt" | "updatedAt">>) { const row = await new LocalRepository(getLocalDatabase().transactions).update(id, patch); await recordLocalActivity("transaction.updated", "transaction", row.id, { amount: row.amount, transaction_type: row.transaction_type }); return row; }
-export async function removeLocalTransaction(id: string) { const db = getLocalDatabase(); const existing = await db.transactions.get(id); if (!existing || existing.deletedAt) return; if (existing.transfer_group_id) { await db.transaction("rw", db.transactions, async () => { const siblings = await db.transactions.where("transfer_group_id").equals(existing.transfer_group_id!).toArray(); const now = timestamp(); for (const row of siblings) await db.transactions.put({ ...row, updatedAt: now, deletedAt: now }); }); await recordLocalActivity("transaction.deleted", "transaction", id, { transfer_group_id: existing.transfer_group_id }); return; } await new LocalRepository(db.transactions).remove(id); await recordLocalActivity("transaction.deleted", "transaction", id, { amount: existing.amount }); }
-export async function saveLocalTransfer(input: Omit<TransactionInput, "id" | "transfer_direction" | "transfer_group_id"> & { destinationAccountId: string }) { const db = getLocalDatabase(); const groupId = newId(); const now = timestamp(); const { destinationAccountId, ...common } = input; const source: TransactionRecord = { ...common, id: newId(), createdAt: now, updatedAt: now, transfer_group_id: groupId, transfer_direction: "out" }; const destination: TransactionRecord = { ...common, id: newId(), account_id: destinationAccountId, createdAt: now, updatedAt: now, transfer_group_id: groupId, transfer_direction: "in" }; await db.transaction("rw", db.transactions, async () => { await db.transactions.bulkPut([source, destination]); }); await recordLocalActivity("transaction.transfer_created", "transaction", groupId, { amount: source.amount, transfer_group_id: groupId }); return { source, destination }; }
+function assertValidTransactionDate(value: string) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value) || Number.isNaN(Date.parse(value + "T00:00:00.000Z")) || new Date(value + "T00:00:00.000Z").toISOString().slice(0, 10) !== value) {
+    throw new Error("Enter a valid transaction date.");
+  }
+}
+function assertPositiveTransactionAmount(value: number) {
+  if (!Number.isFinite(value) || value <= 0) throw new Error("Transaction amount must be greater than zero.");
+}
+export async function saveLocalTransaction(input: TransactionInput, recordActivity = true) {
+  const db = getLocalDatabase();
+  assertPositiveTransactionAmount(input.amount);
+  assertValidTransactionDate(input.transaction_date);
+  if (input.transaction_type === "transfer" || input.transfer_group_id || input.transfer_direction) {
+    throw new Error("Use the transfer workflow to create transfer entries.");
+  }
+  const account = await db.accounts.get(input.account_id);
+  if (!account || account.deletedAt || account.is_archived) throw new Error("Choose an active account.");
+  if (!input.category?.trim()) throw new Error("Choose a transaction category.");
+  const { id, ...rest } = input;
+  const row = await new LocalRepository(db.transactions).put({ id: id || newId(), ...rest });
+  if (recordActivity) await recordLocalActivity("transaction.created", "transaction", row.id, { amount: row.amount, transaction_type: row.transaction_type });
+  return row;
+}
+export async function updateLocalTransaction(id: string, patch: Partial<Omit<TransactionRecord, "id" | "createdAt" | "updatedAt">>) {
+  const db = getLocalDatabase();
+  if (id.startsWith("loan-") || id.startsWith("loan-payment-") || id.startsWith("subscription-payment-") || id.startsWith("goal-contribution-")) {
+    throw new Error("Linked financial transactions must be changed from their source record.");
+  }
+  const existing = await db.transactions.get(id);
+  if (!existing || existing.deletedAt) throw new Error("Transaction not found.");
+  if (existing.transfer_group_id || existing.transaction_type === "transfer") throw new Error("Use the transfer workflow to edit transfer transactions.");
+  const next = { ...existing, ...patch };
+  assertPositiveTransactionAmount(next.amount);
+  assertValidTransactionDate(next.transaction_date);
+  if (next.transaction_type === "transfer" || next.transfer_group_id || next.transfer_direction) throw new Error("Use the transfer workflow to edit transfer transactions.");
+  if (!next.category?.trim()) throw new Error("Choose a transaction category.");
+  const account = await db.accounts.get(next.account_id);
+  if (!account || account.deletedAt || account.is_archived) throw new Error("Choose an active account.");
+  const row = await new LocalRepository(db.transactions).update(id, patch);
+  await recordLocalActivity("transaction.updated", "transaction", row.id, { amount: row.amount, transaction_type: row.transaction_type });
+  return row;
+}
+export async function removeLocalTransaction(id: string) {
+  if (id.startsWith("loan-") || id.startsWith("loan-payment-") || id.startsWith("subscription-payment-") || id.startsWith("goal-contribution-")) {
+    throw new Error("Linked financial transactions must be deleted from their source record.");
+  }
+  const db = getLocalDatabase();
+  const existing = await db.transactions.get(id);
+  if (!existing || existing.deletedAt) return;
+  if (existing.transfer_group_id) {
+    await db.transaction("rw", db.transactions, async () => {
+      const siblings = await db.transactions.where("transfer_group_id").equals(existing.transfer_group_id!).toArray();
+      const now = timestamp();
+      for (const row of siblings) if (!row.deletedAt) await db.transactions.put({ ...row, updatedAt: now, deletedAt: now });
+    });
+    await recordLocalActivity("transaction.deleted", "transaction", id, { transfer_group_id: existing.transfer_group_id });
+    return;
+  }
+  await new LocalRepository(db.transactions).remove(id);
+  await recordLocalActivity("transaction.deleted", "transaction", id, { amount: existing.amount });
+}
+export async function saveLocalTransfer(input: Omit<TransactionInput, "id" | "transfer_direction" | "transfer_group_id"> & { destinationAccountId: string }) {
+  const db = getLocalDatabase();
+  assertPositiveTransactionAmount(input.amount);
+  assertValidTransactionDate(input.transaction_date);
+  if (input.account_id === input.destinationAccountId) throw new Error("Source and destination accounts must be different.");
+  const [sourceAccount, destinationAccount] = await Promise.all([
+    db.accounts.get(input.account_id), db.accounts.get(input.destinationAccountId),
+  ]);
+  if (!sourceAccount || sourceAccount.deletedAt || sourceAccount.is_archived ||
+      !destinationAccount || destinationAccount.deletedAt || destinationAccount.is_archived) {
+    throw new Error("Choose two active accounts.");
+  }
+  if (sourceAccount.currency !== destinationAccount.currency) {
+    throw new Error("Transfers between different currencies are not supported yet.");
+  }
+  const groupId = newId();
+  const now = timestamp();
+  const { destinationAccountId, ...common } = input;
+  const source: TransactionRecord = { ...common, id: newId(), createdAt: now, updatedAt: now, transfer_group_id: groupId, transfer_direction: "out" };
+  const destination: TransactionRecord = { ...common, id: newId(), account_id: destinationAccountId, createdAt: now, updatedAt: now, transfer_group_id: groupId, transfer_direction: "in" };
+  await db.transaction("rw", db.transactions, async () => { await db.transactions.bulkPut([source, destination]); });
+  await recordLocalActivity("transaction.transfer_created", "transaction", groupId, { amount: source.amount, transfer_group_id: groupId });
+  return { source, destination };
+}
 
 export type LoanInput = Omit<import("./local-database").LoanRecord,"id"|"createdAt"|"updatedAt"|"deletedAt">&{id?:string}&Partial<Pick<import("./local-database").LoanRecord,"createdAt"|"updatedAt">>;
 export async function listLocalLoans(includeDeleted=false){return new LocalRepository(getLocalDatabase().loans).list(includeDeleted);}
