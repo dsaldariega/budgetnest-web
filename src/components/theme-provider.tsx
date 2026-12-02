@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useEffect, useMemo, useState } from "react";
+import { createContext, useContext, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import {
   ThemeProvider as MuiThemeProvider,
   createTheme,
@@ -30,10 +30,23 @@ function isThemePreference(
   return value === "system" || value === "light" || value === "dark";
 }
 
+function subscribeThemePreference(callback: () => void) {
+  window.addEventListener("budgetnest:theme-change", callback);
+  return () => window.removeEventListener("budgetnest:theme-change", callback);
+}
+function getThemePreferenceSnapshot(): ThemePreference {
+  const cookie = document.cookie.split("; ").find(item => item.startsWith(`${THEME_COOKIE_KEY}=`));
+  const cookieValue = cookie?.slice(THEME_COOKIE_KEY.length + 1);
+  if (isThemePreference(cookieValue)) return cookieValue;
+  const legacy = window.localStorage.getItem(THEME_STORAGE_KEY);
+  return isThemePreference(legacy) ? legacy : "light";
+}
+
 function persistTheme(preference: ThemePreference) {
   try {
     window.localStorage.setItem(THEME_STORAGE_KEY, preference);
     document.cookie = `${THEME_COOKIE_KEY}=${preference}; Path=/; Max-Age=31536000; SameSite=Lax`;
+    window.dispatchEvent(new Event("budgetnest:theme-change"));
   } catch {
     // Keep the current session usable when browser storage is unavailable.
   }
@@ -46,8 +59,7 @@ export function ThemeProvider({
   children: React.ReactNode;
   initialPreference?: ThemePreference;
 }) {
-  const [preference, setPreferenceState] =
-    useState<ThemePreference>(initialPreference);
+  const preference = useSyncExternalStore(subscribeThemePreference, getThemePreferenceSnapshot, () => initialPreference);
   const [systemMode, setSystemMode] = useState<ResolvedThemeMode>("light");
 
   useEffect(() => {
@@ -57,7 +69,6 @@ export function ThemeProvider({
     if (!cookieExists) {
       const legacyPreference = window.localStorage.getItem(THEME_STORAGE_KEY);
       if (isThemePreference(legacyPreference)) {
-        setPreferenceState(legacyPreference);
         persistTheme(legacyPreference);
       } else {
         persistTheme(initialPreference);
@@ -81,7 +92,6 @@ export function ThemeProvider({
   }, [mode]);
 
   const setPreference = (nextPreference: ThemePreference) => {
-    setPreferenceState(nextPreference);
     persistTheme(nextPreference);
   };
 

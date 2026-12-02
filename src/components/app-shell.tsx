@@ -59,6 +59,15 @@ import { useTheme } from "@mui/material/styles";
 import { useThemeMode } from "@/components/theme-provider";
 
 const drawerWidth = 252;
+const WELCOME_DISMISSED_EVENT = "budgetnest:welcome-dismissed";
+function subscribeWelcomeDismissal(callback: () => void) {
+  window.addEventListener(WELCOME_DISMISSED_EVENT, callback);
+  return () => window.removeEventListener(WELCOME_DISMISSED_EVENT, callback);
+}
+function getWelcomeOpenSnapshot() {
+  return window.sessionStorage.getItem("budgetnest-welcome-dismissed") !== "1";
+}
+
 const navGroups = [
   {
     label: "OVERVIEW",
@@ -113,14 +122,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
   const [dismissedIds, setDismissedIds] = useState<string[]>([]);
   const [notificationsLoading, setNotificationsLoading] = useState(false);
-
-  useEffect(() => {
-    const dismissed = window.sessionStorage.getItem("budgetnest-welcome-dismissed");
-    if (!dismissed) {
-      setWelcomeSlide(0);
-      setWelcomeOpen(true);
-    }
-  }, []);
+  const welcomeOpen = useSyncExternalStore(subscribeWelcomeDismissal, getWelcomeOpenSnapshot, () => false);
+  const dismissWelcome = () => {
+    window.sessionStorage.setItem("budgetnest-welcome-dismissed", "1");
+    window.dispatchEvent(new Event(WELCOME_DISMISSED_EVENT));
+  };
 
   useEffect(() => {
     let active = true;
@@ -187,7 +193,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     useState<HTMLElement | null>(null);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [accountMenu, setAccountMenu] = useState<HTMLElement | null>(null);
-  const [welcomeOpen, setWelcomeOpen] = useState(false);
   const [welcomeSlide, setWelcomeSlide] = useState(0);
 
   const accountFullName = "Guest";
@@ -683,8 +688,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           scroll="paper"
           open={welcomeOpen}
           onClose={() => {
-            window.sessionStorage.setItem("budgetnest-welcome-dismissed", "1");
-            setWelcomeOpen(false);
+            dismissWelcome();
           }}
           fullWidth
           maxWidth="sm"
@@ -750,11 +754,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                       <IconButton
                         size="small"
                         onClick={() => {
-                          window.sessionStorage.setItem(
-                            "budgetnest-welcome-dismissed",
-                            "1",
-                          );
-                          setWelcomeOpen(false);
+                          dismissWelcome();
                         }}
                         aria-label="Close welcome"
                         sx={{ color: "text.secondary" }}
@@ -932,8 +932,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                           variant="contained"
                           fullWidth
                           onClick={() => {
-                            window.sessionStorage.setItem("budgetnest-welcome-dismissed", "1");
-                            setWelcomeOpen(false);
+                            dismissWelcome();
                           }}
                           sx={{
                             borderRadius: 1.25,
