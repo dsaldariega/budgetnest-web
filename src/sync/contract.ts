@@ -78,7 +78,7 @@ export function validateCanonicalSnapshot(value: unknown): asserts value is Cano
     idsByCollection.set(name, ids);
   }
 
-  // Partial snapshots are valid. When both sides of a relationship are present,
+  // The validation loop above has checked every supplied collection and record.\n  // Narrow the unknown JSON payload only after those runtime checks succeed.\n  const collections = value.collections as Partial<Record<SyncCollection, CanonicalRecord[]>>;\n\n  // Partial snapshots are valid. When both sides of a relationship are present,
   // validate the reference so a sync payload cannot silently carry a broken graph.
   const references: Array<[SyncCollection, string, SyncCollection]> = [
     ["recurring_rules", "accountId", "accounts"],
@@ -97,7 +97,7 @@ export function validateCanonicalSnapshot(value: unknown): asserts value is Cano
   ];
 
   for (const [source, field, target] of references) {
-    const sourceRows = value.collections[source];
+    const sourceRows = collections[source];
     const targetIds = idsByCollection.get(target);
     if (!sourceRows || !targetIds) continue;
     for (const row of sourceRows) {
@@ -109,7 +109,7 @@ export function validateCanonicalSnapshot(value: unknown): asserts value is Cano
     }
   }
 
-  const transactions = value.collections.transactions;
+  const transactions = collections.transactions;
   if (transactions) {
     const groups = new Map<string, CanonicalRecord[]>();
     for (const row of transactions) {
