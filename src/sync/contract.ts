@@ -54,6 +54,7 @@ export function validateCanonicalSnapshot(value: unknown): asserts value is Cano
     throw new Error("Unsupported or malformed BudgetNest sync snapshot.");
   }
 
+  const idsByCollection = new Map<string, Set<string>>();
   for (const [name, rows] of Object.entries(value.collections)) {
     if (!SYNC_COLLECTIONS.includes(name as SyncCollection) || !Array.isArray(rows)) {
       throw new Error(`Unsupported sync collection: ${name}`);
@@ -72,6 +73,66 @@ export function validateCanonicalSnapshot(value: unknown): asserts value is Cano
             (!Number.isSafeInteger(fieldValue) || (fieldValue as number) < 0)) {
           throw new Error(`Money field ${field} must be a non-negative safe integer in minor units.`);
         }
+      }
+    }
+    idsByCollection.set(name, ids);
+  }
+
+  // Partial snapshots are valid. When both sides of a relationship are present,
+  // validate the reference so a sync payload cannot silently carry a broken graph.
+  const references: Array<[SyncCollection, string, SyncCollection]> = [
+    ["recurring_rules", "accountId", "accounts"],
+    ["recurring_rules", "categoryId", "categories"],
+    ["transactions", "accountId", "accounts"],
+    ["transactions", "categoryId", "categories"],
+    ["budgets", "accountId", "accounts"],
+    ["budgets", "categoryId", "categories"],
+    ["savings_goals", "accountId", "accounts"],
+    ["goal_contributions", "goalId", "savings_goals"],
+    ["subscriptions", "accountId", "accounts"],
+    ["subscriptions", "categoryId", "categories"],
+    ["subscription_payments", "subscriptionId", "subscriptions"],
+    ["loans", "accountId", "accounts"],
+    ["loan_payments", "loanId", "loans"],
+  ];
+
+  for (const [source, field, target] of references) {
+    const sourceRows = value.collections[source];
+    const targetIds = idsByCollection.get(target);
+    if (!sourceRows || !targetIds) continue;
+    for (const row of sourceRows) {
+      const reference = row[field];
+      if (reference === null || reference === undefined) continue;
+      if (typeof reference !== "string" || !targetIds.has(reference)) {
+        throw new Error(`${source} record ${row.id} references missing ${target} record ${String(reference)}.`);
+      }
+    }
+  }
+
+  const transactions = value.collections.transactions;
+  if (transactions) {
+    const groups = new Map<string, CanonicalRecord[]>();
+    for (const row of transactions) {
+      if (row.type !== "transfer") continue;
+      if (typeof row.transferGroupId !== "string" || !row.transferGroupId.trim()) {
+        throw new Error(`Transfer ${row.id} is missing a transfer group.`);
+      }
+      const group = groups.get(row.transferGroupId) ?? [];
+      group.push(row);
+      groups.set(row.transferGroupId, group);
+    }
+    for (const [groupId, rows] of groups) {
+      const outgoing = rows.filter(row => row.transferDirection === "out");
+      const incoming = rows.filter(row => row.transferDirection === "in");
+      if (rows.length !== 2 || outgoing.length !== 1 || incoming.length !== 1) {
+        throw new Error(`Transfer group ${groupId} must contain one outgoing and one incoming entry.`);
+      }
+      const [source, destination] = [outgoing[0]!, incoming[0]!];
+      if (source.accountId === destination.accountId ||
+          source.amountMinor !== destination.amountMinor ||
+          source.currencyCode !== destination.currencyCode ||
+          source.deletedAt !== destination.deletedAt) {
+        throw new Error(`Transfer group ${groupId} contains inconsistent entries.`);
       }
     }
   }

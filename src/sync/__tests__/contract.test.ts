@@ -43,3 +43,29 @@ test("minor-unit conversion rejects invalid precision and unsafe amounts", () =>
   assert.throws(() => toMinorUnits(10, 4), /Invalid amount/);
   assert.throws(() => fromMinorUnits(Number.MAX_SAFE_INTEGER + 1), /Invalid minor-unit/);
 });
+
+
+test("canonical validation checks relationships when referenced collections are present", () => {
+  const base = snapshot({
+    accounts: [account("account-1")],
+    categories: [{ id: "category-1", name: "Food", type: "expense", createdAt: "2026-12-01T00:00:00.000Z", updatedAt: "2026-12-02T00:00:00.000Z" }],
+    transactions: [{
+      id: "tx-1", createdAt: "2026-12-01T00:00:00.000Z", updatedAt: "2026-12-02T00:00:00.000Z",
+      accountId: "missing-account", categoryId: "category-1", type: "expense", amountMinor: 100,
+      description: "Test", occurredAt: "2026-12-02T00:00:00.000Z", currencyCode: "PHP",
+    }],
+  });
+  assert.throws(() => validateCanonicalSnapshot(base), /references missing accounts/);
+});
+
+test("canonical validation rejects broken transfer pairs", () => {
+  const base = snapshot({
+    accounts: [account("account-1"), account("account-2")],
+    transactions: [{
+      id: "tx-out", createdAt: "2026-12-01T00:00:00.000Z", updatedAt: "2026-12-02T00:00:00.000Z",
+      accountId: "account-1", transferGroupId: "group-1", transferDirection: "out",
+      type: "transfer", amountMinor: 100, currencyCode: "PHP", occurredAt: "2026-12-02T00:00:00.000Z",
+    }],
+  });
+  assert.throws(() => validateCanonicalSnapshot(base), /Transfer group group-1/);
+});

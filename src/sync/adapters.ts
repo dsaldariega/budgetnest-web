@@ -17,7 +17,7 @@ function money(amount:number,currency:string,entity:string):number{
  return result;
 }
 export function webAccountToCanonical(row:AccountRecord):CanonicalRecord{return{...base(row),name:row.name,accountType:row.account_type,currencyCode:row.currency.toUpperCase(),openingBalanceMinor:money(row.opening_balance,row.currency,"Account balance"),isArchived:row.is_archived};}
-export function webCategoryToCanonical(row:CategoryRecord):CanonicalRecord{return{...base(row),name:row.name,type:row.type,icon:row.icon,color:row.color,isSystem:row.is_system};}
+export function webCategoryToCanonical(row:CategoryRecord):CanonicalRecord{return{...base(row),name:row.name,type:row.type,icon:row.icon,color:row.color,isSystem:row.is_system,sourceName:row.source_name??null};}
 const LINKED_TRANSACTION_PREFIXES=["loan-","loan-payment-","subscription-payment-","goal-contribution-"];
 export function isPlatformLinkedTransaction(id:string):boolean{return LINKED_TRANSACTION_PREFIXES.some(prefix=>id.startsWith(prefix));}
 export function assertTwoDecimalCurrency(currency:string):void{if(currencyExponent(currency)!==2)throw new Error("This platform stores transaction amounts at two decimal places; this currency requires a different precision and cannot be exported losslessly yet.");}

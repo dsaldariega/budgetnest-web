@@ -13,6 +13,7 @@ export interface CategoryRecord extends LocalRecord {
   type: "income" | "expense";
   icon: string | null;
   color: string | null;
+  source_name?: string | null;
   is_system: boolean;
 }
 
