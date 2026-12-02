@@ -8,6 +8,36 @@ export interface LocalRecord {
 }
 
 export type AccountType = "cash" | "bank" | "e_wallet" | "credit" | "investment" | "other";
+export interface CategoryRecord extends LocalRecord {
+  name: string;
+  type: "income" | "expense";
+  icon: string | null;
+  color: string | null;
+  is_system: boolean;
+}
+
+export interface RecurringRuleRecord extends LocalRecord {
+  name: string;
+  type: "income" | "expense";
+  amount: number;
+  account_id: string;
+  category_id: string;
+  frequency: "daily" | "weekly" | "monthly" | "yearly";
+  interval_count: number;
+  start_date: string;
+  next_occurrence_date: string;
+  end_date: string | null;
+  is_active: boolean;
+  notes: string | null;
+}
+
+export interface GoalContributionRecord extends LocalRecord {
+  goal_id: string;
+  amount: number;
+  contributed_at: string;
+  note: string | null;
+}
+
 export interface AccountRecord extends LocalRecord {
   name: string;
   account_type: AccountType;
@@ -114,6 +144,9 @@ export interface GuestStateRecord extends LocalRecord { state: Record<string, un
 
 class BudgetNestDatabase extends Dexie {
   accounts!: Table<AccountRecord, string>;
+  categories!: Table<CategoryRecord, string>;
+  recurring_rules!: Table<RecurringRuleRecord, string>;
+  goal_contributions!: Table<GoalContributionRecord, string>;
   transactions!: Table<TransactionRecord, string>;
   budgets!: Table<BudgetRecord, string>;
   goals!: Table<GoalRecord, string>;
@@ -150,6 +183,26 @@ class BudgetNestDatabase extends Dexie {
       transactions: "&id, updatedAt, deletedAt, transaction_date, account_id, transfer_group_id",
       budgets: "&id, updatedAt, deletedAt, account_id, category, period, start_date, end_date",
       goals: "&id, updatedAt, deletedAt, account_id, status, target_date",
+      loans: "&id, updatedAt, deletedAt, account_id, status, start_date, due_date",
+      loanPayments: "&id, updatedAt, deletedAt, loan_id, payment_date",
+      subscriptions: "&id, updatedAt, deletedAt, account_id, is_active, next_billing_date",
+      subscriptionPayments: "&id, updatedAt, deletedAt, subscription_id, billing_date, paid_date",
+      activity: "&id, updatedAt, entity_type, entity_id, created_at",
+      settings: "&id, &key, updatedAt",
+      guestState: "&id, updatedAt",
+      syncChanges: "&id, &changeId, entityType, entityId, operation, syncedAt, updatedAt",
+      syncConflicts: "&id, &conflictId, entityType, entityId, status, updatedAt",
+    });
+    // v5 adds explicit cross-platform collections. Existing category strings and
+    // aggregate goal balances are deliberately not converted into fabricated records.
+    this.version(5).stores({
+      accounts: "&id, updatedAt, deletedAt",
+      categories: "&id, updatedAt, deletedAt, type, name",
+      recurring_rules: "&id, updatedAt, deletedAt, account_id, category_id, is_active, next_occurrence_date",
+      transactions: "&id, updatedAt, deletedAt, transaction_date, account_id, transfer_group_id",
+      budgets: "&id, updatedAt, deletedAt, account_id, category, period, start_date, end_date",
+      goals: "&id, updatedAt, deletedAt, account_id, status, target_date",
+      goal_contributions: "&id, updatedAt, deletedAt, goal_id, contributed_at",
       loans: "&id, updatedAt, deletedAt, account_id, status, start_date, due_date",
       loanPayments: "&id, updatedAt, deletedAt, loan_id, payment_date",
       subscriptions: "&id, updatedAt, deletedAt, account_id, is_active, next_billing_date",
