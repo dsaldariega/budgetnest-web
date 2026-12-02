@@ -1,6 +1,6 @@
 import type { Table } from "dexie";
 import { getLocalDatabase, type AccountRecord, type LocalRecord, type TransactionRecord } from "./local-database";
-import { allocateLoanPayment, calculateLoanPaymentState, loanIsPaid, roundLoanMoney } from "@/domain/loan";
+import { roundLoanMoney } from "@/domain/loan";
 import { advanceRecurringDateFromAnchor, compareDateOnly, getDueRecurringDates, type RecurringFrequency } from "@/domain/recurring";
 
 export type RecordInput<T extends LocalRecord> = Omit<T, "createdAt" | "updatedAt" | "deletedAt"> & Partial<Pick<T, "createdAt" | "updatedAt">>;
@@ -151,129 +151,15 @@ export async function saveLocalTransfer(input: Omit<TransactionInput, "id" | "tr
 
 export type LoanInput = Omit<import("./local-database").LoanRecord,"id"|"createdAt"|"updatedAt"|"deletedAt">&{id?:string}&Partial<Pick<import("./local-database").LoanRecord,"createdAt"|"updatedAt">>;
 export async function listLocalLoans(includeDeleted=false){return new LocalRepository(getLocalDatabase().loans).list(includeDeleted);}
+export async function saveLocalLoan(input:LoanInput){const{id,...rest}=input;const row=await new LocalRepository(getLocalDatabase().loans).put({id:id||newId(),...rest});await recordLocalActivity("loan.created","loan",row.id,{name:row.name});return row;}
+export async function updateLocalLoan(id:string,patch:Partial<Omit<import("./local-database").LoanRecord,"id"|"createdAt"|"updatedAt">>){const row=await new LocalRepository(getLocalDatabase().loans).update(id,patch);await recordLocalActivity(patch.status?"loan.status_updated":"loan.updated","loan",row.id,{name:row.name,status:row.status});return row;}
+export async function removeLocalLoan(id:string){const db=getLocalDatabase(),loan=await db.loans.get(id);if(!loan||loan.deletedAt)return;const now=timestamp();await db.transaction("rw",db.loans,db.loanPayments,async()=>{await db.loans.put({...loan,updatedAt:now,deletedAt:now});for(const p of await db.loanPayments.where("loan_id").equals(id).toArray())await db.loanPayments.put({...p,updatedAt:now,deletedAt:now});});await recordLocalActivity("loan.deleted","loan",id,{name:loan.name});}
 export async function listLocalLoanPayments(includeDeleted=false){return new LocalRepository(getLocalDatabase().loanPayments).list(includeDeleted);}
-const loanCategories = ["personal_cash","car_auto","housing_mortgage","other"] as const;
-function loanCategoryCreatesInflow(category: import("./local-database").LoanCategory) { return category === "personal_cash" || category === "other"; }
-function assertLoanDate(value:string) {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value) || new Date(value+"T00:00:00.000Z").toISOString().slice(0,10)!==value) throw new Error("Enter a valid loan date.");
-}
-function loanCalculation(loan:import("./local-database").LoanRecord) {
-  return { principal:loan.principal_amount, monthlyInterestRate:loan.monthly_interest_rate, termMonths:loan.term_months, interestType:loan.interest_type, startDate:loan.start_date } as const;
-}
-function loanPaymentCalculation(payment:import("./local-database").LoanPaymentRecord) {
-  return { id:payment.id, amount:payment.amount, paymentDate:payment.payment_date, principalPaid:payment.principal_paid, interestPaid:payment.interest_paid, allocationMethod:payment.allocation_method, createdAt:payment.createdAt } as const;
-}
-export async function saveLocalLoan(input:LoanInput) {
-  const db=getLocalDatabase(), id=input.id||newId(), category=input.category||"personal_cash";
-  if(!input.name.trim()) throw new Error("Enter a loan name.");
-  if(!Number.isFinite(input.principal_amount)||input.principal_amount<=0) throw new Error("Principal must be greater than zero.");
-  if(!Number.isFinite(input.monthly_interest_rate)||input.monthly_interest_rate<0||input.monthly_interest_rate>100) throw new Error("Enter a valid monthly interest rate.");
-  if(!Number.isInteger(input.term_months)||input.term_months<1||input.term_months>600) throw new Error("Term must be between 1 and 600 months.");
-  assertLoanDate(input.start_date);
-  if(input.due_date) { assertLoanDate(input.due_date); if(input.due_date<=input.start_date) throw new Error("End date must be after the start date."); }
-  if(!loanCategories.includes(category)) throw new Error("Choose a valid loan category.");
-  const account=await db.accounts.get(input.account_id);
-  if(!account||account.deletedAt||account.is_archived) throw new Error("Choose an active account.");
-  const existing=await db.loans.get(id);
-  if(existing?.deletedAt) throw new Error("Loan was deleted.");
-  const now=timestamp(), row={...input,id,category,name:input.name.trim(),due_date:input.due_date||null,createdAt:existing?.createdAt??now,updatedAt:now};
-  await db.transaction("rw",db.loans,db.transactions,async()=>{
-    await db.loans.put(row);
-    const linkedId="loan-"+id, linked=await db.transactions.get(linkedId);
-    if(loanCategoryCreatesInflow(category)) {
-      const transaction:TransactionRecord={id:linkedId,account_id:input.account_id,transaction_type:"income",amount:input.principal_amount,category:"Loan proceeds",description:input.name.trim(),transaction_date:input.start_date,transfer_group_id:null,transfer_direction:null,createdAt:linked?.createdAt??now,updatedAt:now};
-      await db.transactions.put(transaction);
-    } else if(linked&&!linked.deletedAt) await db.transactions.put({...linked,updatedAt:now,deletedAt:now});
-  });
-  await recordLocalActivity(existing?"loan.updated":"loan.created","loan",id,{name:row.name,category});
-  return row;
-}
-export async function updateLocalLoan(id:string,patch:Partial<Omit<import("./local-database").LoanRecord,"id"|"createdAt"|"updatedAt">>) {
-  const db=getLocalDatabase(),loan=await db.loans.get(id);
-  if(!loan||loan.deletedAt) throw new Error("Loan not found.");
-  const next={...loan,...patch,category:patch.category??loan.category??"personal_cash"};
-  if(!next.name.trim()) throw new Error("Enter a loan name.");
-  if(!Number.isFinite(next.principal_amount)||next.principal_amount<=0) throw new Error("Principal must be greater than zero.");
-  if(!Number.isFinite(next.monthly_interest_rate)||next.monthly_interest_rate<0||next.monthly_interest_rate>100) throw new Error("Enter a valid monthly interest rate.");
-  if(!Number.isInteger(next.term_months)||next.term_months<1||next.term_months>600) throw new Error("Term must be between 1 and 600 months.");
-  if(!loanCategories.includes(next.category)) throw new Error("Choose a valid loan category.");
-  assertLoanDate(next.start_date);
-  if(next.due_date) { assertLoanDate(next.due_date); if(next.due_date<=next.start_date) throw new Error("End date must be after the start date."); }
-  const account=await db.accounts.get(next.account_id);
-  if(!account||account.deletedAt||account.is_archived) throw new Error("Choose an active account.");
-  const payments=(await db.loanPayments.where("loan_id").equals(id).toArray()).filter(p=>!p.deletedAt);
-  if(payments.length&&(loan.principal_amount!==next.principal_amount||loan.monthly_interest_rate!==next.monthly_interest_rate||loan.interest_type!==next.interest_type||loan.term_months!==next.term_months||loan.start_date!==next.start_date||loan.account_id!==next.account_id||loan.category!==next.category)) {
-    throw new Error("Loan terms, category, and linked account cannot be changed after payments have been recorded.");
-  }
-  const now=timestamp();
-  await db.transaction("rw",db.loans,db.transactions,async()=>{
-    await db.loans.put({...next,updatedAt:now});
-    const linkedId="loan-"+id,linked=await db.transactions.get(linkedId);
-    if(loanCategoryCreatesInflow(next.category)) {
-      await db.transactions.put({id:linkedId,account_id:next.account_id,transaction_type:"income",amount:next.principal_amount,category:"Loan proceeds",description:next.name,transaction_date:next.start_date,transfer_group_id:null,transfer_direction:null,createdAt:linked?.createdAt??now,updatedAt:now});
-    } else if(linked&&!linked.deletedAt) await db.transactions.put({...linked,updatedAt:now,deletedAt:now});
-  });
-  await recordLocalActivity(patch.status?"loan.status_updated":"loan.updated","loan",id,{name:next.name,status:next.status});
-  return next;
-}
-export async function removeLocalLoan(id:string) {
-  const db=getLocalDatabase(),loan=await db.loans.get(id);
-  if(!loan||loan.deletedAt)return;
-  const now=timestamp();
-  await db.transaction("rw",db.loans,db.loanPayments,db.transactions,async()=>{
-    await db.loans.put({...loan,updatedAt:now,deletedAt:now});
-    for(const payment of await db.loanPayments.where("loan_id").equals(id).toArray()) {
-      if(!payment.deletedAt) await db.loanPayments.put({...payment,updatedAt:now,deletedAt:now});
-      const linked=await db.transactions.get("loan-payment-"+payment.id);
-      if(linked&&!linked.deletedAt) await db.transactions.put({...linked,updatedAt:now,deletedAt:now});
-    }
-    const proceeds=await db.transactions.get("loan-"+id);
-    if(proceeds&&!proceeds.deletedAt) await db.transactions.put({...proceeds,updatedAt:now,deletedAt:now});
-  });
-  await recordLocalActivity("loan.deleted","loan",id,{name:loan.name});
-}
-export async function saveLocalLoanPayment(loanId:string,input:{user_id:string;amount:number;payment_date:string;notes:string|null}) {
-  const db=getLocalDatabase(),loan=await db.loans.get(loanId);
-  if(!loan||loan.deletedAt) throw new Error("Loan not found.");
-  if(loan.status==="paid") throw new Error("This loan is already paid.");
-  if(!Number.isFinite(input.amount)||input.amount<=0) throw new Error("Payment must be greater than zero.");
-  assertLoanDate(input.payment_date);
-  const account=await db.accounts.get(loan.account_id);
-  if(!account||account.deletedAt) throw new Error("The linked account is unavailable.");
-  const payments=(await db.loanPayments.where("loan_id").equals(loanId).toArray()).filter(p=>!p.deletedAt);
-  const calculation=loanCalculation(loan);
-  const state=calculateLoanPaymentState(calculation,payments.map(loanPaymentCalculation));
-  const allocation=allocateLoanPayment(calculation,state,{amount:input.amount,paymentDate:input.payment_date});
-  const paymentId=newId(),now=timestamp();
-  const nextState={...state,outstandingPrincipal:roundLoanMoney(state.outstandingPrincipal-allocation.principalPaid),accruedInterest:roundLoanMoney(state.accruedInterest-allocation.interestPaid),totalInterestPaid:roundLoanMoney(state.totalInterestPaid+allocation.interestPaid),lastPaymentDate:input.payment_date};
-  const payment={id:paymentId,user_id:input.user_id,loan_id:loanId,amount:roundLoanMoney(input.amount),principal_paid:allocation.principalPaid,interest_paid:allocation.interestPaid,payment_date:input.payment_date,notes:input.notes,allocation_method:"automatic" as const,createdAt:now,updatedAt:now};
-  await db.transaction("rw",db.loanPayments,db.loans,db.transactions,async()=>{
-    await db.loanPayments.add(payment);
-    await db.transactions.add({id:"loan-payment-"+paymentId,account_id:loan.account_id,transaction_type:"expense",amount:payment.amount,category:"Loan payment",description:"Loan payment: "+loan.name,transaction_date:input.payment_date,transfer_group_id:null,transfer_direction:null,createdAt:now,updatedAt:now});
-    await db.loans.put({...loan,status:loanIsPaid(calculation,nextState)?"paid":loan.status,updatedAt:now});
-  });
-  await recordLocalActivity("loan.payment_recorded","loan",loanId,{amount:payment.amount,payment_id:paymentId});
-  return payment;
-}
-export async function removeLocalLoanPayment(loanId:string,paymentId:string) {
-  const db=getLocalDatabase(),loan=await db.loans.get(loanId),target=await db.loanPayments.get(paymentId);
-  if(!loan||loan.deletedAt) throw new Error("Loan not found.");
-  if(!target||target.deletedAt||target.loan_id!==loanId) throw new Error("Loan payment not found.");
-  const remaining=(await db.loanPayments.where("loan_id").equals(loanId).toArray()).filter(p=>!p.deletedAt&&p.id!==paymentId).sort((a,b)=>a.payment_date.localeCompare(b.payment_date)||a.createdAt.localeCompare(b.createdAt));
-  const calculation=loanCalculation(loan),now=timestamp();
-  await db.transaction("rw",db.loanPayments,db.loans,db.transactions,async()=>{
-    await db.loanPayments.put({...target,updatedAt:now,deletedAt:now});
-    let state={outstandingPrincipal:loan.principal_amount,accruedInterest:0,flatInterestAccrued:0,totalInterestPaid:0,lastPaymentDate:loan.start_date};
-    for(const payment of remaining) {
-      const allocation=allocateLoanPayment(calculation,state,{amount:payment.amount,paymentDate:payment.payment_date});
-      state={...state,outstandingPrincipal:roundLoanMoney(state.outstandingPrincipal-allocation.principalPaid),accruedInterest:roundLoanMoney(state.accruedInterest-allocation.interestPaid),totalInterestPaid:roundLoanMoney(state.totalInterestPaid+allocation.interestPaid),lastPaymentDate:payment.payment_date};
-      await db.loanPayments.put({...payment,principal_paid:allocation.principalPaid,interest_paid:allocation.interestPaid,updatedAt:now});
-    }
-    const status=loanIsPaid(calculation,state)?"paid":loan.status==="paused"?"paused":"active";
-    await db.loans.put({...loan,status,updatedAt:now});
-  });
-  await recordLocalActivity("loan.payment_deleted","loan",loanId,{payment_id:paymentId});
-}
+function calcLoan(l:import("./local-database").LoanRecord){return{principal:l.principal_amount,monthlyInterestRate:l.monthly_interest_rate,termMonths:l.term_months,interestType:l.interest_type,startDate:l.start_date} as const;}
+function calcPayment(p:import("./local-database").LoanPaymentRecord){return{id:p.id,amount:p.amount,paymentDate:p.payment_date,principalPaid:p.principal_paid,interestPaid:p.interest_paid,allocationMethod:p.allocation_method,createdAt:p.createdAt} as const;}
+export async function saveLocalLoanPayment(loanId:string,input:{user_id:string;amount:number;payment_date:string;notes:string|null}){const db=getLocalDatabase(),loan=await db.loans.get(loanId);if(!loan||loan.deletedAt)throw new Error("Loan not found.");const payments=(await db.loanPayments.where("loan_id").equals(loanId).toArray()).filter(p=>!p.deletedAt);const d=await import("@/domain/loan");const state=d.calculateLoanPaymentState(calcLoan(loan),payments.map(calcPayment));const allocation=d.allocateLoanPayment(calcLoan(loan),state,{amount:Number(input.amount),paymentDate:input.payment_date});const now=timestamp(),payment={id:newId(),user_id:input.user_id,loan_id:loanId,amount:Number(input.amount),principal_paid:allocation.principalPaid,interest_paid:allocation.interestPaid,payment_date:input.payment_date,notes:input.notes,allocation_method:"automatic" as const,createdAt:now,updatedAt:now};const next={...state,outstandingPrincipal:roundLoanMoney(state.outstandingPrincipal-allocation.principalPaid),accruedInterest:roundLoanMoney(state.accruedInterest-allocation.interestPaid),totalInterestPaid:roundLoanMoney(state.totalInterestPaid+allocation.interestPaid),lastPaymentDate:input.payment_date};await db.transaction("rw",db.loanPayments,db.loans,async()=>{await db.loanPayments.put(payment);const status=d.loanIsPaid(calcLoan(loan),next)? "paid":loan.status==="paid"?"active":loan.status;await db.loans.put({...loan,status,updatedAt:now});});await recordLocalActivity("loan.payment_recorded","loan",loanId,{amount:payment.amount});return payment;}
+export async function removeLocalLoanPayment(loanId:string,paymentId:string){const db=getLocalDatabase(),loan=await db.loans.get(loanId),target=await db.loanPayments.get(paymentId);if(!loan||loan.deletedAt)throw new Error("Loan not found.");if(!target||target.deletedAt||target.loan_id!==loanId)throw new Error("Loan payment not found.");const remaining=(await db.loanPayments.where("loan_id").equals(loanId).toArray()).filter(p=>!p.deletedAt&&p.id!==paymentId);const d=await import("@/domain/loan");const ordered=[...remaining].sort((a,b)=>a.payment_date.localeCompare(b.payment_date)||a.createdAt.localeCompare(b.createdAt));let state={outstandingPrincipal:loan.principal_amount,accruedInterest:0,flatInterestAccrued:0,totalInterestPaid:0,lastPaymentDate:loan.start_date};const now=timestamp();await db.transaction("rw",db.loanPayments,db.loans,async()=>{await db.loanPayments.put({...target,updatedAt:now,deletedAt:now});for(const current of ordered){const allocation=d.allocateLoanPayment(calcLoan(loan),state,{amount:current.amount,paymentDate:current.payment_date});state={...state,outstandingPrincipal:roundLoanMoney(state.outstandingPrincipal-allocation.principalPaid),accruedInterest:roundLoanMoney(state.accruedInterest-allocation.interestPaid),totalInterestPaid:roundLoanMoney(state.totalInterestPaid+allocation.interestPaid),lastPaymentDate:current.payment_date};await db.loanPayments.put({...current,principal_paid:allocation.principalPaid,interest_paid:allocation.interestPaid,updatedAt:now,deletedAt:undefined});}const status=d.loanIsPaid(calcLoan(loan),state)?"paid":loan.status==="paid"?"active":loan.status;await db.loans.put({...loan,status,updatedAt:now});});await recordLocalActivity("loan.payment_deleted","loan",loanId,{payment_id:paymentId});}
+
 export type SubscriptionInput = Omit<import("./local-database").SubscriptionRecord,"id"|"createdAt"|"updatedAt"|"deletedAt">&{id?:string}&Partial<Pick<import("./local-database").SubscriptionRecord,"createdAt"|"updatedAt">>;
 export type SubscriptionPaymentInput = Omit<import("./local-database").SubscriptionPaymentRecord,"id"|"createdAt"|"updatedAt"|"deletedAt">&{id?:string}&Partial<Pick<import("./local-database").SubscriptionPaymentRecord,"createdAt"|"updatedAt">>;
 function assertSubscriptionDate(value:string,label:string){

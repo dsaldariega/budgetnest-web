@@ -774,9 +774,11 @@ export function BudgetsManager() {
             )}
           </TextField>
           <Tooltip title="Refresh">
-            <IconButton onClick={() => void loadData()} disabled={loading}>
-              <RefreshRounded />
-            </IconButton>
+            <span>
+              <IconButton onClick={() => void loadData()} disabled={loading}>
+                <RefreshRounded />
+              </IconButton>
+            </span>
           </Tooltip>
         </Stack>
       </Stack>

@@ -506,13 +506,15 @@ export function AccountsManager() {
             {showArchived ? "Hide archived" : "Show archived"}
           </Button>
           <Tooltip title="Refresh accounts">
-            <IconButton
-              onClick={() => void loadAccounts()}
-              disabled={loading}
-              aria-label="Refresh accounts"
-            >
-              <RefreshRounded />
-            </IconButton>
+            <span>
+              <IconButton
+                onClick={() => void loadAccounts()}
+                disabled={loading}
+                aria-label="Refresh accounts"
+              >
+                <RefreshRounded />
+              </IconButton>
+            </span>
           </Tooltip>
         </Stack>
       </Stack>

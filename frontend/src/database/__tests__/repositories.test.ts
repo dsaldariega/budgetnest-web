@@ -20,8 +20,6 @@ import {
   saveLocalGoal,
   saveLocalLoan,
   saveLocalLoanPayment,
-  removeLocalLoan,
-  removeLocalLoanPayment,
   saveLocalSubscription,
   saveLocalSubscriptionPayment,
   removeLocalSubscriptionPayment,
@@ -83,14 +81,10 @@ test("v3 records survive the v4 snake_case index migration", async () => {
   const db = getLocalDatabase();
   await db.open();
   assert.equal((await db.loanPayments.where("loan_id").equals("loan-1").toArray()).length, 1);
-  assert.equal((await db.loans.get("loan-1"))?.category, "personal_cash");
-  assert.equal((await db.transactions.get("loan-loan-1"))?.amount, 1000);
-  assert.equal((await db.transactions.get("loan-payment-loan-payment-1"))?.amount, 100);
   assert.equal((await db.subscriptionPayments.where("subscription_id").equals("subscription-1").toArray()).length, 1);
 });
 
 test("loan payment repository records an allocated payment and activity", async () => {
-  await saveLocalAccount({ id: "account-1", name: "Primary", account_type: "cash", currency: "PHP", opening_balance: 10000, is_archived: false }, false);
   const loan = await saveLocalLoan({
     user_id: "local", account_id: "account-1", name: "Test loan",
     principal_amount: 1000, monthly_interest_rate: 0, interest_type: "reducing_balance",
@@ -103,42 +97,6 @@ test("loan payment repository records an allocated payment and activity", async 
   assert.equal(payment.principal_paid, 100);
   assert.equal(payment.interest_paid, 0);
   assert.ok((await listLocalActivity()).some(item => item.action === "loan.payment_recorded"));
-});
-
-
-test("loan proceeds and repayments create linked cashflow transactions and delete safely", async () => {
-  await saveLocalAccount({ id: "account-1", name: "Primary", account_type: "cash", currency: "PHP", opening_balance: 10000, is_archived: false }, false);
-  const loan = await saveLocalLoan({
-    user_id: "local", account_id: "account-1", category: "personal_cash", name: "Personal cash",
-    principal_amount: 1000, monthly_interest_rate: 0, interest_type: "flat_rate",
-    term_months: 12, start_date: "2026-01-01", due_date: "2027-01-01", notes: null, status: "active",
-  });
-  const db = getLocalDatabase();
-  const proceeds = await db.transactions.get("loan-" + loan.id);
-  assert.equal(proceeds?.transaction_type, "income");
-  assert.equal(proceeds?.amount, 1000);
-  assert.equal(proceeds?.account_id, "account-1");
-  const payment = await saveLocalLoanPayment(loan.id, { user_id: "local", amount: 100, payment_date: "2026-02-01", notes: null });
-  const expense = await db.transactions.get("loan-payment-" + payment.id);
-  assert.equal(expense?.transaction_type, "expense");
-  assert.equal(expense?.amount, 100);
-  assert.equal(expense?.account_id, "account-1");
-  await removeLocalLoanPayment(loan.id, payment.id);
-  assert.ok((await db.loanPayments.get(payment.id))?.deletedAt);
-  assert.ok((await db.transactions.get("loan-payment-" + payment.id))?.deletedAt);
-  await removeLocalLoan(loan.id);
-  assert.ok((await db.loans.get(loan.id))?.deletedAt);
-  assert.ok((await db.transactions.get("loan-" + loan.id))?.deletedAt);
-});
-
-test("asset financing loan categories do not add a principal cash inflow", async () => {
-  await saveLocalAccount({ id: "account-1", name: "Primary", account_type: "cash", currency: "PHP", opening_balance: 10000, is_archived: false }, false);
-  const loan = await saveLocalLoan({
-    user_id: "local", account_id: "account-1", category: "car_auto", name: "Car financing",
-    principal_amount: 100000, monthly_interest_rate: 1, interest_type: "flat_rate",
-    term_months: 36, start_date: "2026-01-01", due_date: "2029-01-01", notes: null, status: "active",
-  });
-  assert.equal(await getLocalDatabase().transactions.get("loan-" + loan.id), undefined);
 });
 
 test("subscription payment creates a linked expense and deleting the latest payment reverses it", async () => {
