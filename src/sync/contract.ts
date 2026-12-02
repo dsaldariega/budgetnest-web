@@ -76,9 +76,21 @@ export function validateCanonicalSnapshot(value: unknown): asserts value is Cano
       }
     }
     idsByCollection.set(name, ids);
+    if (name === "loan_payments") {
+      for (const row of rows as CanonicalRecord[]) {
+        if (row.allocationMethod !== undefined &&
+            row.allocationMethod !== "manual" && row.allocationMethod !== "automatic") {
+          throw new Error(`Invalid loan payment allocation method in record ${row.id}.`);
+        }
+      }
+    }
   }
 
-  // The validation loop above has checked every supplied collection and record.\n  // Narrow the unknown JSON payload only after those runtime checks succeed.\n  const collections = value.collections as Partial<Record<SyncCollection, CanonicalRecord[]>>;\n\n  // Partial snapshots are valid. When both sides of a relationship are present,
+  // The validation loop above has checked every supplied collection and record.
+  // Narrow the unknown JSON payload only after those runtime checks succeed.
+  const collections = value.collections as Partial<Record<SyncCollection, CanonicalRecord[]>>;
+
+  // Partial snapshots are valid. When both sides of a relationship are present,
   // validate the reference so a sync payload cannot silently carry a broken graph.
   const references: Array<[SyncCollection, string, SyncCollection]> = [
     ["recurring_rules", "accountId", "accounts"],

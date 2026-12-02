@@ -44,6 +44,15 @@ test("minor-unit conversion rejects invalid precision and unsafe amounts", () =>
   assert.throws(() => fromMinorUnits(Number.MAX_SAFE_INTEGER + 1), /Invalid minor-unit/);
 });
 
+test("canonical contract rejects unsupported loan payment allocation methods", () => {
+  assert.throws(() => validateCanonicalSnapshot(snapshot({
+    loan_payments: [{
+      id: "payment-1", createdAt: "2026-12-01T00:00:00.000Z",
+      updatedAt: "2026-12-02T00:00:00.000Z", allocationMethod: "unsupported",
+    }],
+  })), /allocation method/);
+});
+
 
 test("canonical validation checks relationships when referenced collections are present", () => {
   const base = snapshot({

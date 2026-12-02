@@ -40,3 +40,63 @@ test("canonical restore refuses to overwrite an occupied workspace", async () =>
   await closeLocalDatabase();
   await Dexie.delete("BudgetNest");
 });
+
+test("canonical restore round-trips every supported business collection and transfer pair", async () => {
+  Object.defineProperty(globalThis, "window", { value: { dispatchEvent() {} }, configurable: true });
+  await closeLocalDatabase();
+  await Dexie.delete("BudgetNest");
+  const db = getLocalDatabase();
+  const now = "2026-12-02T00:00:00.000Z";
+  await db.accounts.bulkPut([
+    { id:"cash",name:"Cash",account_type:"cash",currency:"PHP",opening_balance:1000,is_archived:false,createdAt:now,updatedAt:now },
+    { id:"bank",name:"Bank",account_type:"bank",currency:"PHP",opening_balance:500,is_archived:false,createdAt:now,updatedAt:now },
+  ]);
+  await db.categories.bulkPut([
+    { id:"food",name:"Food",type:"expense",icon:"restaurant",color:null,is_system:false,createdAt:now,updatedAt:now },
+    { id:"salary",name:"Salary",type:"income",icon:"payments",color:null,is_system:false,createdAt:now,updatedAt:now },
+  ]);
+  await db.recurring_rules.put({
+    id:"recurring-1",name:"Monthly groceries",type:"expense",amount:50,account_id:"cash",category_id:"food",
+    frequency:"monthly",interval_count:1,start_date:"2026-12-01",next_occurrence_date:"2027-01-01",
+    end_date:null,is_active:true,notes:null,createdAt:now,updatedAt:now,
+  });
+  await db.transactions.bulkPut([
+    { id:"expense-1",account_id:"cash",transaction_type:"expense",amount:25.5,category:"Food",description:"Lunch",transaction_date:"2026-12-01",transfer_group_id:null,transfer_direction:null,createdAt:now,updatedAt:now },
+    { id:"transfer-out",account_id:"cash",transaction_type:"transfer",amount:100,category:null,description:"Move to bank",transaction_date:"2026-12-01",transfer_group_id:"transfer-1",transfer_direction:"out",createdAt:now,updatedAt:now },
+    { id:"transfer-in",account_id:"bank",transaction_type:"transfer",amount:100,category:null,description:"Move to bank",transaction_date:"2026-12-01",transfer_group_id:"transfer-1",transfer_direction:"in",createdAt:now,updatedAt:now },
+  ]);
+  await db.budgets.put({ id:"budget-1",user_id:"local",account_id:"cash",name:"Food budget",category:"Food",amount:500,period:"monthly",start_date:"2026-12-01",end_date:null,createdAt:now,updatedAt:now });
+  await db.goals.put({ id:"goal-1",user_id:"local",account_id:"cash",name:"Emergency fund",target_amount:5000,current_amount:250,target_date:null,status:"active",createdAt:now,updatedAt:now });
+  await db.goal_contributions.put({ id:"contribution-1",goal_id:"goal-1",amount:50,contributed_at:"2026-12-01",note:"Monthly saving",createdAt:now,updatedAt:now });
+  await db.loans.put({ id:"loan-1",user_id:"local",account_id:"cash",category:"personal_cash",name:"Personal loan",principal_amount:1000,monthly_interest_rate:1,interest_type:"reducing_balance",term_months:12,start_date:"2026-01-01",due_date:"2027-01-01",notes:null,status:"active",createdAt:now,updatedAt:now });
+  await db.loanPayments.put({ id:"loan-payment-1",user_id:"local",loan_id:"loan-1",amount:100,principal_paid:90,interest_paid:10,payment_date:"2026-12-01",notes:null,allocation_method:"manual",createdAt:now,updatedAt:now });
+  await db.subscriptions.put({ id:"subscription-1",user_id:"local",account_id:"cash",name:"Cloud storage",amount:20,billing_frequency:"monthly",next_billing_date:"2027-01-01",category:"Food",notes:null,is_active:true,createdAt:now,updatedAt:now });
+  await db.subscriptionPayments.put({ id:"subscription-payment-1",user_id:"local",subscription_id:"subscription-1",amount:20,billing_date:"2026-12-01",paid_date:"2026-12-02",notes:null,createdAt:now,updatedAt:now });
+  await db.activity.put({ id:"activity-1",action:"transaction.created",entity_type:"transaction",entity_id:"expense-1",details:{source:"test"},created_at:now,createdAt:now,updatedAt:now });
+  await db.settings.put({ id:"defaultCurrency",key:"defaultCurrency",value:"PHP",createdAt:now,updatedAt:now });
+
+  const snapshot = await createCompleteWebCanonicalSnapshot("roundtrip-device",now);
+  assert.equal(Object.keys(snapshot.collections).length,13);
+  await closeLocalDatabase();
+  await Dexie.delete("BudgetNest");
+  await restoreCompleteWebCanonicalSnapshot(snapshot);
+
+  const restored = getLocalDatabase();
+  assert.equal((await restored.accounts.count()),2);
+  assert.equal((await restored.categories.count()),2);
+  assert.equal((await restored.recurring_rules.get("recurring-1"))?.category_id,"food");
+  assert.equal((await restored.transactions.get("expense-1"))?.amount,25.5);
+  assert.equal((await restored.transactions.get("transfer-out"))?.transfer_direction,"out");
+  assert.equal((await restored.transactions.get("transfer-in"))?.transfer_direction,"in");
+  assert.equal((await restored.budgets.get("budget-1"))?.category,"Food");
+  assert.equal((await restored.goals.get("goal-1"))?.current_amount,250);
+  assert.equal((await restored.goal_contributions.get("contribution-1"))?.amount,50);
+  assert.equal((await restored.loans.get("loan-1"))?.monthly_interest_rate,1);
+  assert.equal((await restored.loanPayments.get("loan-payment-1"))?.allocation_method,"manual");
+  assert.equal((await restored.subscriptions.get("subscription-1"))?.category,"Food");
+  assert.equal((await restored.subscriptionPayments.get("subscription-payment-1"))?.paid_date,"2026-12-02");
+  assert.equal((await restored.activity.get("activity-1"))?.action,"transaction.created");
+  assert.equal((await restored.settings.get("defaultCurrency"))?.value,"PHP");
+  await closeLocalDatabase();
+  await Dexie.delete("BudgetNest");
+});
