@@ -1,17 +1,36 @@
 {
-  "name": "budgetnest",
-  "version": "0.1.0",
+  "name": "budgetnest-frontend",
   "private": true,
-  "description": "BudgetNest local-first web application workspace",
+  "version": "0.1.0",
   "scripts": {
-    "install:app": "npm --prefix frontend install",
-    "dev": "npm --prefix frontend run dev",
-    "build": "npm --prefix frontend run build",
-    "lint": "npm --prefix frontend run lint",
-    "typecheck": "npm --prefix frontend run typecheck",
-    "test": "npm --prefix frontend run test:local",
-    "test:domain": "npm --prefix frontend run test:domain",
-    "test:sync": "npm --prefix frontend run test:sync",
-    "test:local": "npm --prefix frontend run test:local"
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "eslint .",
+    "test:domain": "node --import tsx --test src/domain/__tests__/*.test.ts",
+    "test:local": "node --import tsx --test src/domain/__tests__/*.test.ts src/database/__tests__/*.test.ts src/sync/__tests__/*.test.ts",
+    "test:sync": "node --import tsx --test src/sync/__tests__/*.test.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@emotion/react": "^11.14.0",
+    "@emotion/styled": "^11.14.0",
+    "@mui/icons-material": "^7.3.5",
+    "@mui/material": "^7.3.5",
+    "@mui/material-nextjs": "^7.3.5",
+    "dexie": "^4.4.7",
+    "next": "^16.0.0",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.0",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "eslint": "^9.0.0",
+    "eslint-config-next": "^16.0.0",
+    "tsx": "^4.23.15",
+    "typescript": "^5.9.0",
+    "fake-indexeddb": "^6.2.4"
   }
 }
