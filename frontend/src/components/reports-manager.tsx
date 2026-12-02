@@ -1,0 +1,266 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useState } from "react";
+import {
+  ArrowDownwardRounded,
+  ArrowUpwardRounded,
+  RefreshRounded,
+  ShowChartRounded,
+} from "@mui/icons-material";
+import {
+  Alert,
+  Avatar,
+  Box,
+  Button,
+  Card,
+  CardContent,
+  CircularProgress,
+  IconButton,
+  LinearProgress,
+  Paper,
+  Stack,
+  ToggleButton,
+  ToggleButtonGroup,
+  Typography,
+} from "@mui/material";
+import { listLocalAccounts, listLocalTransactions } from "@/database";
+import {
+  buildFinancialReport,
+  type FinancialReport,
+  type ReportPeriod,
+} from "@/domain/reports";
+
+const periodOptions: { value: ReportPeriod; label: string }[] = [
+  { value: "month", label: "This month" },
+  { value: "quarter", label: "3 months" },
+  { value: "year", label: "This year" },
+];
+
+function money(value: number, currency: string) {
+  try {
+    return new Intl.NumberFormat("en-PH", {
+      style: "currency",
+      currency,
+      maximumFractionDigits: 2,
+    }).format(value);
+  } catch {
+    return currency + " " + value.toLocaleString("en-PH", { maximumFractionDigits: 2 });
+  }
+}
+
+function monthLabel(value: string) {
+  return new Date(value + "-01T12:00:00").toLocaleDateString("en-PH", {
+    month: "short",
+    year: "2-digit",
+  });
+}
+
+function dateLabel(value: string) {
+  return new Date(value + "T12:00:00").toLocaleDateString("en-PH", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  });
+}
+
+export function ReportsManager() {
+  const [period, setPeriod] = useState<ReportPeriod>("month");
+  const [report, setReport] = useState<FinancialReport | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError("");
+    try {
+      const [accounts, transactions] = await Promise.all([
+        listLocalAccounts(),
+        listLocalTransactions(),
+      ]);
+      setReport(buildFinancialReport(accounts, transactions, period, new Date()));
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Unable to load financial reports.");
+    } finally {
+      setLoading(false);
+    }
+  }, [period]);
+
+  useEffect(() => {
+    void load();
+    const handleDataChanged = () => void load();
+    window.addEventListener("budgetnest:data-changed", handleDataChanged);
+    return () => window.removeEventListener("budgetnest:data-changed", handleDataChanged);
+  }, [load]);
+
+  const currencies = useMemo(
+    () => Array.from(new Set([
+      ...(report?.summary.map((item) => item.currency) ?? []),
+      ...(report?.categories.map((item) => item.currency) ?? []),
+      ...(report?.monthlyTrend.map((item) => item.currency) ?? []),
+    ])).sort(),
+    [report],
+  );
+
+  return (
+    <Stack spacing={3} className="reports-page">
+      <Stack direction={{ xs: "column", sm: "row" }} alignItems={{ xs: "stretch", sm: "center" }} justifyContent="space-between" spacing={2}>
+        <Box>
+          <Typography color="primary.main" fontSize={10.5} fontWeight={800} letterSpacing={1.4}>
+            FINANCIAL INSIGHTS
+          </Typography>
+          <Typography variant="h4" fontWeight={750} letterSpacing={-0.8}>Reports</Typography>
+          <Typography color="text.secondary" variant="body2" sx={{ mt: 0.5 }}>
+            Review your income, spending, and cash flow from your locally stored transactions.
+          </Typography>
+        </Box>
+        <Stack direction="row" spacing={1} alignItems="center">
+          <ToggleButtonGroup
+            exclusive
+            size="small"
+            value={period}
+            onChange={(_event, value: ReportPeriod | null) => value && setPeriod(value)}
+            aria-label="Reporting period"
+          >
+            {periodOptions.map((option) => (
+              <ToggleButton key={option.value} value={option.value} sx={{ px: { xs: 1, sm: 1.5 }, textTransform: "none" }}>
+                {option.label}
+              </ToggleButton>
+            ))}
+          </ToggleButtonGroup>
+          <IconButton onClick={() => void load()} disabled={loading} aria-label="Refresh reports">
+            <RefreshRounded />
+          </IconButton>
+        </Stack>
+      </Stack>
+
+      {error && <Alert severity="error">{error}</Alert>}
+      {loading && !report ? (
+        <Paper variant="outlined" sx={{ minHeight: 260, display: "grid", placeItems: "center", borderRadius: 1.5 }}>
+          <CircularProgress size={28} />
+        </Paper>
+      ) : report && (
+        <>
+          <Typography variant="caption" color="text.secondary">
+            Reporting period: {dateLabel(report.range.start)} – {dateLabel(report.range.end)}
+          </Typography>
+          {report.summary.length === 0 ? (
+            <Paper variant="outlined" sx={{ p: { xs: 3, md: 5 }, borderRadius: 1.5, textAlign: "center" }}>
+              <Avatar sx={{ mx: "auto", mb: 1.5, bgcolor: "action.hover", color: "text.secondary", width: 54, height: 54 }}>
+                <ShowChartRounded />
+              </Avatar>
+              <Typography variant="h6" fontWeight={700}>No financial activity yet</Typography>
+              <Typography color="text.secondary" variant="body2" sx={{ mt: 0.5, mb: 2 }}>
+                Record an income or expense to start seeing reports for this period.
+              </Typography>
+              <Button variant="contained" href="/transactions">Add transaction</Button>
+            </Paper>
+          ) : (
+            <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", md: "repeat(2,minmax(0,1fr))", xl: "repeat(3,minmax(0,1fr))" }, gap: 2 }}>
+              {report.summary.map((item) => (
+                <Card key={item.currency} variant="outlined" sx={{ borderRadius: 1.5 }}>
+                  <CardContent sx={{ p: 2.5, "&:last-child": { pb: 2.5 } }}>
+                    <Typography fontWeight={750} mb={1.5}>{item.currency} overview</Typography>
+                    <Stack direction="row" alignItems="center" justifyContent="space-between" mb={1}>
+                      <Stack direction="row" spacing={0.8} alignItems="center">
+                        <ArrowDownwardRounded color="success" fontSize="small" />
+                        <Typography variant="body2" color="text.secondary">Income</Typography>
+                      </Stack>
+                      <Typography fontWeight={700} color="success.main">{money(item.income, item.currency)}</Typography>
+                    </Stack>
+                    <Stack direction="row" alignItems="center" justifyContent="space-between" mb={1.5}>
+                      <Stack direction="row" spacing={0.8} alignItems="center">
+                        <ArrowUpwardRounded color="error" fontSize="small" />
+                        <Typography variant="body2" color="text.secondary">Expenses</Typography>
+                      </Stack>
+                      <Typography fontWeight={700} color="error.main">{money(item.expenses, item.currency)}</Typography>
+                    </Stack>
+                    <Box sx={{ borderTop: 1, borderColor: "divider", pt: 1.5, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 1 }}>
+                      <Typography fontWeight={750}>Net cash flow</Typography>
+                      <Typography fontWeight={850} color={item.net >= 0 ? "success.main" : "error.main"}>{money(item.net, item.currency)}</Typography>
+                    </Box>
+                    <Typography variant="caption" color="text.secondary" display="block" mt={1}>
+                      {item.incomeCount} income · {item.expenseCount} expense entries
+                    </Typography>
+                  </CardContent>
+                </Card>
+              ))}
+            </Box>
+          )}
+
+          <Paper variant="outlined" sx={{ p: { xs: 2, sm: 2.5 }, borderRadius: 1.5 }}>
+            <Typography variant="h6" fontWeight={750}>Expense breakdown</Typography>
+            <Typography variant="caption" color="text.secondary">Actual outflows grouped by category and currency.</Typography>
+            {report.categories.length === 0 ? (
+              <Typography variant="body2" color="text.secondary" sx={{ mt: 2 }}>No expenses recorded for this period.</Typography>
+            ) : (
+              <Stack spacing={2.5} sx={{ mt: 2 }}>
+                {currencies.filter((currency) => report.categories.some((item) => item.currency === currency)).map((currency) => {
+                  const rows = report.categories.filter((item) => item.currency === currency);
+                  const total = rows.reduce((sum, item) => sum + item.amount, 0);
+                  return (
+                    <Box key={currency}>
+                      <Typography fontWeight={750} variant="body2" mb={1}>{currency}</Typography>
+                      <Stack spacing={1.5}>
+                        {rows.slice(0, 10).map((item) => (
+                          <Box key={item.category}>
+                            <Stack direction="row" justifyContent="space-between" alignItems="center" spacing={1} mb={0.5}>
+                              <Typography variant="body2" fontWeight={600}>{item.category}</Typography>
+                              <Typography variant="body2" fontWeight={700}>{money(item.amount, currency)}</Typography>
+                            </Stack>
+                            <LinearProgress variant="determinate" value={total > 0 ? item.amount / total * 100 : 0} sx={{ height: 7, borderRadius: 5 }} />
+                            <Typography variant="caption" color="text.secondary">{item.transactionCount} transaction(s)</Typography>
+                          </Box>
+                        ))}
+                      </Stack>
+                    </Box>
+                  );
+                })}
+              </Stack>
+            )}
+          </Paper>
+
+          <Paper variant="outlined" sx={{ p: { xs: 2, sm: 2.5 }, borderRadius: 1.5 }}>
+            <Typography variant="h6" fontWeight={750}>Monthly trend</Typography>
+            <Typography variant="caption" color="text.secondary">
+              Year-to-date income and expenses, shown separately by currency.
+            </Typography>
+            {report.monthlyTrend.length === 0 ? (
+              <Typography variant="body2" color="text.secondary" sx={{ mt: 2 }}>No monthly activity available.</Typography>
+            ) : (
+              <Stack spacing={2.5} sx={{ mt: 2 }}>
+                {currencies.filter((currency) => report.monthlyTrend.some((item) => item.currency === currency)).map((currency) => {
+                  const rows = report.monthlyTrend.filter((item) => item.currency === currency);
+                  const max = Math.max(1, ...rows.flatMap((item) => [item.income, item.expenses]));
+                  return (
+                    <Box key={currency}>
+                      <Typography fontWeight={750} variant="body2" mb={1}>{currency}</Typography>
+                      <Stack spacing={1.5}>
+                        {rows.map((item) => (
+                          <Box key={item.month}>
+                            <Typography variant="caption" color="text.secondary">{monthLabel(item.month)}</Typography>
+                            <Stack direction="row" spacing={1} alignItems="center" mt={0.5}>
+                              <Box sx={{ width: "50%", minWidth: 0 }}>
+                                <LinearProgress color="success" variant="determinate" value={item.income / max * 100} sx={{ height: 8, borderRadius: 5 }} />
+                              </Box>
+                              <Typography variant="caption" color="success.main" sx={{ minWidth: 88 }}>{money(item.income, currency)}</Typography>
+                            </Stack>
+                            <Stack direction="row" spacing={1} alignItems="center" mt={0.5}>
+                              <Box sx={{ width: "50%", minWidth: 0 }}>
+                                <LinearProgress color="error" variant="determinate" value={item.expenses / max * 100} sx={{ height: 8, borderRadius: 5 }} />
+                              </Box>
+                              <Typography variant="caption" color="error.main" sx={{ minWidth: 88 }}>{money(item.expenses, currency)}</Typography>
+                            </Stack>
+                          </Box>
+                        ))}
+                      </Stack>
+                    </Box>
+                  );
+                })}
+              </Stack>
+            )}
+          </Paper>
+        </>
+      )}
+    </Stack>
+  );
+}

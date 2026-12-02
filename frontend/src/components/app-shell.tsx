@@ -87,6 +87,7 @@ const navGroups = [
         icon: <SwapHorizOutlined />,
       },
       { label: "Budgets", href: "/budgets", icon: <AssessmentOutlined /> },
+      { label: "Reports", href: "/reports", icon: <AssessmentOutlined /> },
       { label: "Goals", href: "/goals", icon: <SavingsOutlined /> },
     ],
   },
