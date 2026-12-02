@@ -1,16 +1,18 @@
 {
-  "name": "budgetnest-frontend",
+  "name": "budgetnest",
   "private": true,
   "version": "0.1.0",
+  "description": "BudgetNest local-first personal finance web application",
   "scripts": {
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
     "lint": "eslint .",
+    "test": "npm run test:local",
     "test:domain": "node --import tsx --test src/domain/__tests__/*.test.ts",
     "test:local": "node --import tsx --test src/domain/__tests__/*.test.ts src/database/__tests__/*.test.ts src/sync/__tests__/*.test.ts",
     "test:sync": "node --import tsx --test src/sync/__tests__/*.test.ts",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "node -e \"require('fs').rmSync('.next',{recursive:true,force:true})\" && next typegen && tsc --noEmit"
   },
   "dependencies": {
     "@emotion/react": "^11.14.0",

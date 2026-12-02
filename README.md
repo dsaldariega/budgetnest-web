@@ -25,7 +25,7 @@ Requirements: Node.js 20.9+ and npm.
 ```bash
 git clone https://github.com/dsaldariega/budgetnest-web.git
 cd budgetnest-web
-npm run install:app
+npm install
 npm run dev
 ```
 
@@ -38,7 +38,7 @@ Only set `NEXT_PUBLIC_GOOGLE_DRIVE_CLIENT_ID` if you intend to configure optiona
 Run from the repository root:
 
 ```bash
-npm run test
+npm test
 npm run typecheck
 npm run lint
 npm run build
@@ -46,9 +46,10 @@ npm run build
 
 ## Project structure
 
-- `frontend/` — Next.js application and local database
+- `src/` — Next.js application, features, domain logic, and local database
 - `docs/architecture/` — architecture decisions and phase notes
-- `package.json` — root scripts delegating to the frontend
+- `package.json` — root application scripts and dependencies
+- `package-lock.json` — reproducible npm dependency lockfile
 
 ## Development workflow
 
