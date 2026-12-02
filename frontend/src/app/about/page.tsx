@@ -1,6 +1,4 @@
 import type { Metadata } from "next";
-import { FeedbackOutlined } from "@mui/icons-material";
-import FeedbackTriggerButton from "@/components/feedback-trigger-button";
 import {
   AccountBalanceWalletOutlined, AutoAwesomeOutlined, BackupOutlined, CalendarMonthOutlined,
   CategoryOutlined, CompareArrowsRounded, HelpOutlineRounded, SavingsOutlined,
@@ -54,12 +52,16 @@ const faqs = [
     answer: "Open Settings and choose Export Transactions. Select a date range and optional filters, then download an Excel-compatible CSV of matching income and expense transactions.",
   },
   {
-    question: "Who can see my financial records?",
-    answer: "BudgetNest uses Supabase authentication and Row Level Security policies to scope personal records to the signed-in user. Keep your sign-in credentials private and sign out on shared devices. Avoid entering passwords, card PINs, or other banking credentials into transaction notes.",
+    question: "Where is my financial data stored?",
+    answer: "BudgetNest stores your records in this browser using IndexedDB. There is no BudgetNest account, Express API, or Supabase service required for normal use. Your browser profile and device are important: clearing site data or losing the device can remove local records, so export backups regularly.",
   },
   {
-    question: "Can I permanently delete my account from the app?",
-    answer: "You cannot permanently delete your BudgetNest account from the app yet. If you want to request deletion, use the feedback form on this page and tell us that you want your account removed. We will need to handle the request manually, so submitting the form does not delete the account immediately. Export a backup first if you want to keep a copy of your information.",
+    question: "How do I make a backup?",
+    answer: "Open Settings and choose Export complete backup to download a versioned JSON snapshot of your supported financial records. You can also export or import transaction CSV files. Store backup files somewhere private and secure.",
+  },
+  {
+    question: "Does BudgetNest sync my data online?",
+    answer: "No. Ordinary use is local to this browser. Optional Google Drive backup is separate and is not required for the app to work. Review the backup settings and permissions before connecting an external account.",
   },
 ];
 
@@ -152,16 +154,6 @@ export default function AboutPage() {
           ))}
         </Stack>
       </Box>
-
-      <Paper variant="outlined" sx={{ p: { xs: 2.5, md: 3 }, borderRadius: 3 }}>
-        <Stack direction={{ xs: "column", sm: "row" }} alignItems={{ xs: "flex-start", sm: "center" }} justifyContent="space-between" spacing={2}>
-          <Box>
-            <Typography fontWeight={800}>Help us improve BudgetNest</Typography>
-            <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>Have an idea, suggestion, or something we could do better? We’d love to hear from you.</Typography>
-          </Box>
-          <FeedbackTriggerButton variant="contained" startIcon={<FeedbackOutlined />} sx={{ flexShrink: 0 }}>Send feedback</FeedbackTriggerButton>
-        </Stack>
-      </Paper>
 
       <Paper variant="outlined" sx={{ p: { xs: 2.5, md: 3 }, borderRadius: 3 }}>
         <Stack direction={{ xs: "column", sm: "row" }} alignItems={{ xs: "flex-start", sm: "center" }} justifyContent="space-between" spacing={2}>

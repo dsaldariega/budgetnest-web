@@ -3,11 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import type { User } from "@supabase/supabase-js";
-import { createClient as createSupabaseClient } from "@/lib/supabase/client";
 import { usePathname } from "next/navigation";
-import { AuthModal } from "@/components/auth-modal";
-import FeedbackForm from "@/components/feedback-form";
 import { buildNotifications } from "@/lib/notifications";
 import type { AppNotification } from "@/lib/notifications";
 import { listLocalAccounts, listLocalBudgets, listLocalGoals, listLocalSubscriptions, listLocalTransactions } from "@/database";
@@ -27,12 +23,9 @@ import {
   NotificationsNoneOutlined,
   SavingsOutlined,
   SettingsOutlined,
-  FeedbackOutlined,
   SwapHorizOutlined,
   TrendingUpOutlined,
-  AccountCircleOutlined,
   CloseRounded,
-  LogoutRounded,
   PolicyOutlined,
 } from "@mui/icons-material";
 import {
@@ -41,11 +34,9 @@ import {
   Badge,
   Box,
   Button,
-  CircularProgress,
   Divider,
   Fade,
   Drawer,
-  Fab,
   IconButton,
   List,
   ListItemButton,
@@ -117,8 +108,6 @@ const navGroups = [
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
-  const [user, setUser] = useState<User | null>(null);
-  const [authReady, setAuthReady] = useState(false);
   const [notificationAnchor, setNotificationAnchor] =
     useState<HTMLElement | null>(null);
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
@@ -126,61 +115,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [notificationsLoading, setNotificationsLoading] = useState(false);
 
   useEffect(() => {
-    if (!authReady || user) return;
-    const dismissed = window.sessionStorage.getItem(
-      "budgetnest-welcome-dismissed",
-    );
+    const dismissed = window.sessionStorage.getItem("budgetnest-welcome-dismissed");
     if (!dismissed) {
       setWelcomeSlide(0);
       setWelcomeOpen(true);
     }
-  }, [authReady, user]);
-
-  useEffect(() => {
-    const supabase = createSupabaseClient();
-    if (!supabase) {
-      setAuthReady(true);
-      return;
-    }
-    supabase.auth.getUser()
-      .then(({ data }) => {
-        setUser(data.user);
-        setAuthReady(true);
-      })
-      .catch((error) => {
-        console.error("Unable to restore the current session:", error);
-        setAuthReady(true);
-      });
-    const {
-      data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, session) => {
-      setUser(session?.user ?? null);
-      setAuthReady(true);
-    });
-    return () => subscription.unsubscribe();
   }, []);
-
-  async function handleSignOut() {
-    const supabase = createSupabaseClient();
-    if (!supabase || isSigningOut) return;
-
-    setAccountMenu(null);
-    setIsSigningOut(true);
-    await new Promise((resolve) => window.setTimeout(resolve, 450));
-
-    const { error } = await supabase.auth.signOut();
-    setIsSigningOut(false);
-    if (error) {
-      console.error("Unable to sign out:", error);
-      return;
-    }
-
-    setWelcomeMode("signed-out");
-    setWelcomeSlide(0);
-    setWelcomeOpen(true);
-    router.replace("/");
-    router.refresh();
-  }
 
   useEffect(() => {
     let active = true;
@@ -247,40 +187,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     useState<HTMLElement | null>(null);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [accountMenu, setAccountMenu] = useState<HTMLElement | null>(null);
-  const [loginOpen, setLoginOpen] = useState(false);
-  const [authMode, setAuthMode] = useState<"login" | "register">("login");
-  const [feedbackOpen, setFeedbackOpen] = useState(false);
-  const [isSigningOut, setIsSigningOut] = useState(false);
   const [welcomeOpen, setWelcomeOpen] = useState(false);
-  const [welcomeMode, setWelcomeMode] = useState<"first-visit" | "signed-out">(
-    "first-visit",
-  );
   const [welcomeSlide, setWelcomeSlide] = useState(0);
 
-  useEffect(() => {
-    if (!user) return;
-    setLoginOpen(false);
-    setWelcomeSlide(0);
-    setWelcomeOpen(false);
-  }, [user?.id]);
-  useEffect(() => {
-    const openFeedback = () => setFeedbackOpen(true);
-    window.addEventListener("budgetnest:open-feedback", openFeedback);
-    return () =>
-      window.removeEventListener("budgetnest:open-feedback", openFeedback);
-  }, []);
-
-  const profileFullName =
-    typeof user?.user_metadata?.full_name === "string"
-      ? user.user_metadata.full_name.trim()
-      : "";
-  const profileUsername =
-    typeof user?.user_metadata?.username === "string"
-      ? user.user_metadata.username.trim()
-      : "";
-  const accountFullName =
-    profileFullName || profileUsername || user?.email?.split("@")[0] || "Guest";
-  const accountFirstName = accountFullName.split(/\s+/)[0] || "Guest";
+  const accountFullName = "Guest";
+  const accountFirstName = "Guest";
 
   const pageTitle = useMemo(
     () =>
@@ -289,24 +200,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         .find((item) => item.href === pathname)?.label ?? "BudgetNest",
     [pathname],
   );
-
-  if (pathname === "/login" || pathname === "/register") return <>{children}</>;
-
-  // Avoid briefly rendering the guest shell while Supabase restores a saved session.
-  if (!authReady) {
-    return (
-      <Box
-        sx={{
-          minHeight: "100vh",
-          display: "grid",
-          placeItems: "center",
-          bgcolor: "background.default",
-        }}
-      >
-        <CircularProgress size={28} aria-label="Restoring your session" />
-      </Box>
-    );
-  }
 
   const sidebar = (
     <Box
@@ -772,103 +665,20 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 },
               }}
             >
-              {user ? (
-                [
-                  <Box
-                    key="profile-details"
-                    sx={{ px: 1.75, py: 1.25, maxWidth: 280 }}
-                  >
-                    <Typography variant="body2" fontWeight={700} noWrap>
-                      {accountFullName}
-                    </Typography>
-                    <Typography
-                      variant="caption"
-                      color="text.secondary"
-                      sx={{
-                        display: "block",
-                        mt: 0.25,
-                        overflowWrap: "anywhere",
-                      }}
-                    >
-                      {user.email ?? "Email unavailable"}
-                    </Typography>
-                  </Box>,
-                  <Divider key="profile-divider" sx={{ my: 0.5 }} />,
-                  <MenuItem
-                    key="sign-out"
-                    onClick={handleSignOut}
-                    sx={{
-                      gap: 1,
-                      borderRadius: 0.75,
-                      py: 0.85,
-                      px: 1.25,
-                      fontWeight: 500,
-                    }}
-                  >
-                    <LogoutRounded
-                      fontSize="small"
-                      sx={{ color: "text.secondary" }}
-                    />
-                    Sign out
-                  </MenuItem>,
-                ]
-              ) : (
-                <MenuItem
-                  onClick={() => {
-                    setAccountMenu(null);
-                    setAuthMode("login");
-                    setLoginOpen(true);
-                  }}
-                  sx={{
-                    gap: 1,
-                    borderRadius: 0.75,
-                    py: 0.75,
-                    px: 1,
-                    fontWeight: 500,
-                  }}
-                >
-                  <AccountCircleOutlined
-                    fontSize="small"
-                    sx={{ color: "text.secondary" }}
-                  />
-                  Sign in / Create account
-                </MenuItem>
-              )}
+              <Box sx={{ px: 1.75, py: 1.25, maxWidth: 280 }}>
+                <Typography variant="body2" fontWeight={700}>Guest workspace</Typography>
+                <Typography variant="caption" color="text.secondary">
+                  Your financial data stays in this browser on this device.
+                </Typography>
+              </Box>
+              <Divider sx={{ my: 0.5 }} />
+              <MenuItem component={Link} href="/settings" onClick={() => setAccountMenu(null)}>
+                <SettingsOutlined fontSize="small" sx={{ mr: 1, color: "text.secondary" }} />
+                Local settings
+              </MenuItem>
             </Menu>
           </Toolbar>
         </AppBar>
-        <Dialog
-          scroll="paper"
-          open={isSigningOut}
-          disableEscapeKeyDown
-          onClose={() => undefined}
-          maxWidth="xs"
-          fullWidth
-          slotProps={{
-            paper: {
-              sx: {
-                borderRadius: 1.5,
-                mx: 2,
-              },
-            },
-          }}
-        >
-          <DialogContent sx={{ py: 4, px: 3 }}>
-            <Stack alignItems="center" spacing={2}>
-              <CircularProgress size={30} />
-              <Box sx={{ textAlign: "center" }}>
-                <Typography fontWeight={700}>Signing you out</Typography>
-                <Typography
-                  variant="body2"
-                  color="text.secondary"
-                  sx={{ mt: 0.5 }}
-                >
-                  Just a moment while we safely end your session…
-                </Typography>
-              </Box>
-            </Stack>
-          </DialogContent>
-        </Dialog>
         <Dialog
           scroll="paper"
           open={welcomeOpen}
@@ -903,40 +713,26 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             }}
           >
             {(() => {
-              const slides =
-                welcomeMode === "signed-out"
-                  ? [
-                      {
-                        eyebrow: "You’re signed out",
-                        title: "Thanks for stopping by.",
-                        description:
-                          "You’ve safely signed out. You can keep exploring BudgetNest as a guest or sign in again whenever you’re ready to save your own data.",
-                        icon: <AccountBalanceWalletRounded />,
-                      },
-                    ]
-                  : [
-                      {
-                        eyebrow: "Welcome to BudgetNest",
-                        title: "A calmer place for your money.",
-                        description:
-                          "BudgetNest helps you keep your spending, budgets, and financial goals in one simple place.",
-                        icon: <AccountBalanceWalletRounded />,
-                      },
-                      {
-                        eyebrow: "Take control of your finances",
-                        title: "See where your money is going.",
-                        description:
-                          "Track everyday spending, set budgets, and keep an eye on your progress without making money management feel complicated.",
-                        icon: <AssessmentOutlined />,
-                      },
-                      {
-                        eyebrow: "Get started",
-                        title: "Choose how you’d like to begin.",
-                        description:
-                          "Create an account to keep your data, sign in to continue where you left off, or explore BudgetNest as a guest.",
-                        icon: <TrendingUpOutlined />,
-                      },
-                    ];
+              const slides = [
+                {
+                  eyebrow: "Welcome to BudgetNest",
+                  title: "A calmer place for your money.",
+                  description: "BudgetNest helps you keep your spending, budgets, and financial goals in one simple place.",
+                  icon: <AccountBalanceWalletRounded />,
+                },
+                {
+                  eyebrow: "Take control of your finances",
+                  title: "See where your money is going.",
+                  description: "Track everyday spending, set budgets, and keep an eye on your progress without making money management feel complicated.",
+                  icon: <AssessmentOutlined />,
+                },
+                {
+                  eyebrow: "Your money, your device",
+                  title: "Start with your local workspace.",
+                  description: "Your financial records are stored in this browser. No account or online service is required to use BudgetNest.",
+                  icon: <TrendingUpOutlined />,
+                },
+              ];
 
               const slide = slides[Math.min(welcomeSlide, slides.length - 1)];
               const isFinalSlide = welcomeSlide === slides.length - 1;
@@ -1039,7 +835,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                             </Typography>
                           </Box>
 
-                          {welcomeMode !== "signed-out" && welcomeSlide === 1 && (
+                          {welcomeSlide === 1 && (
                             <Stack
                               direction={{ xs: "column", sm: "row" }}
                               spacing={1}
@@ -1108,13 +904,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     }}
                   >
                     <Stack spacing={2}>
-                      {welcomeMode !== "signed-out" && (
-                        <Stack
-                          direction="row"
-                          justifyContent="center"
-                          spacing={0.8}
-                          aria-label={`Onboarding slide ${welcomeSlide + 1} of ${slides.length}`}
-                        >
+                      <Stack
+                        direction="row"
+                        justifyContent="center"
+                        spacing={0.8}
+                        aria-label={`Onboarding slide ${welcomeSlide + 1} of ${slides.length}`}
+                      >
                           {slides.map((_, index) => (
                             <Box
                               key={index}
@@ -1130,67 +925,25 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                               }}
                             />
                           ))}
-                        </Stack>
-                      )}
+                      </Stack>
 
                       {isFinalSlide ? (
-                        <Stack
-                          direction={{ xs: "column", sm: "row" }}
-                          spacing={1.2}
+                        <Button
+                          variant="contained"
+                          fullWidth
+                          onClick={() => {
+                            window.sessionStorage.setItem("budgetnest-welcome-dismissed", "1");
+                            setWelcomeOpen(false);
+                          }}
+                          sx={{
+                            borderRadius: 1.25,
+                            py: 1.15,
+                            textTransform: "none",
+                            fontWeight: 650,
+                          }}
                         >
-                          <Button
-                            variant="contained"
-                            fullWidth
-                            onClick={() => {
-                              setWelcomeOpen(false);
-                              setLoginOpen(true);
-                            }}
-                            sx={{
-                              borderRadius: 1.25,
-                              py: 1.15,
-                              textTransform: "none",
-                              fontWeight: 650,
-                            }}
-                          >
-                            Sign In
-                          </Button>
-                          <Button
-                            variant="outlined"
-                            fullWidth
-                            onClick={() => {
-                              setWelcomeOpen(false);
-                              setAuthMode("register");
-                              setLoginOpen(true);
-                            }}
-                            sx={{
-                              borderRadius: 1.25,
-                              py: 1.15,
-                              textTransform: "none",
-                              fontWeight: 650,
-                            }}
-                          >
-                            Create Account
-                          </Button>
-                          <Button
-                            variant="text"
-                            fullWidth
-                            onClick={() => {
-                              window.sessionStorage.setItem(
-                                "budgetnest-welcome-dismissed",
-                                "1",
-                              );
-                              setWelcomeOpen(false);
-                            }}
-                            sx={{
-                              borderRadius: 1.25,
-                              py: 1.15,
-                              textTransform: "none",
-                              fontWeight: 650,
-                            }}
-                          >
-                            Continue as Guest
-                          </Button>
-                        </Stack>
+                          Continue to BudgetNest
+                        </Button>
                       ) : (
                         <Stack
                           direction="row"
@@ -1241,20 +994,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             })()}
           </DialogContent>
         </Dialog>
-        <AuthModal
-          open={loginOpen}
-          initialMode={authMode}
-          onClose={() => setLoginOpen(false)}
-        />
-        <FeedbackForm
-          open={feedbackOpen}
-          isAuthenticated={Boolean(user)}
-          onClose={() => setFeedbackOpen(false)}
-          onRequireAuth={() => {
-            setAuthMode("login");
-            setLoginOpen(true);
-          }}
-        />
         <Popover
           open={Boolean(notificationAnchor)}
           anchorEl={notificationAnchor}
@@ -1429,61 +1168,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </Box>
           <Box sx={{ px: 2, py: 1, bgcolor: "action.hover" }}>
             <Typography variant="caption" color="text.secondary">
-              Dismissed alerts may appear again when you sign in if they still
-              need attention.
+              Dismissed alerts may appear again when they become relevant.
             </Typography>
           </Box>
         </Popover>
-        {!feedbackOpen && (
-          <Fab
-            color="primary"
-            variant="circular"
-            aria-label="Send us feedback"
-            onClick={() => setFeedbackOpen(true)}
-            sx={{
-              position: "fixed",
-              right: { xs: 15.1, sm: 15.1, md: 11 },
-              bottom: { xs: 15.1, sm: 15.1, md: 10 },
-              zIndex: (theme) => theme.zIndex.speedDial,
-              minWidth: { xs: 42, sm: 46 },
-              width: { xs: 42, sm: 46 },
-              height: { xs: 42, sm: 46 },
-              p: 0,
-              overflow: "hidden",
-              whiteSpace: "nowrap",
-              borderRadius: 999,
-              boxShadow: 3,
-              transition:
-                "width 180ms ease, border-radius 180ms ease, box-shadow 180ms ease, transform 180ms ease",
-              "& .MuiSvgIcon-root": {
-                fontSize: { xs: 20, sm: 22 },
-                flexShrink: 0,
-              },
-              "& .feedback-label": {
-                maxWidth: 0,
-                opacity: 0,
-                overflow: "hidden",
-                fontSize: 13,
-                fontWeight: 600,
-                transition: "max-width 180ms ease, opacity 140ms ease",
-              },
-              "&:hover, &:focus-visible": {
-                width: { xs: 178, sm: 190 },
-                borderRadius: 999,
-                justifyContent: "flex-start",
-                px: 1.5,
-                boxShadow: 5,
-                transform: "translateY(-1px)",
-                "& .feedback-label": { maxWidth: 142, opacity: 1, ml: 1 },
-              },
-            }}
-          >
-            <FeedbackOutlined />
-            <Box component="span" className="feedback-label">
-              Send us feedback...
-            </Box>
-          </Fab>
-        )}
         <Box
           component="main"
           sx={{
