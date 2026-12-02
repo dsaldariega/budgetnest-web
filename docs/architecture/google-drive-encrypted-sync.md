@@ -9,7 +9,9 @@
 - Google Identity Services requests only the Google Drive app-data scope.
 - Manual sync and two-minute/online/focus checks while Settings is open.
 - A local sync baseline distinguishes one-sided edits from concurrent edits. Independent records and soft-delete tombstones merge; same-record concurrent edits create conflicts and are not overwritten.
-- Drive update uses an HTTP ETag precondition to reject stale writes.
+- Pending conflicts are persisted locally with both versions and can be explicitly resolved as Keep local or Keep Drive.
+- Sync uploads the encrypted merged snapshot before applying the merged data locally, and detects local mutations that occur during the upload.
+- Drive writes use the file's ETag as an optimistic-concurrency precondition. A stale ETag causes the write to fail instead of silently replacing a newer backup.
 
 ## Google setup
 1. Create a Google OAuth 2.0 Web application client.
@@ -22,6 +24,6 @@
 - Plaintext financial data, passphrases, DEKs, recovery secrets, and OAuth tokens are not sent to BudgetNest APIs.
 - OAuth token and passphrase remain in page memory; reconnect/re-enter after reload or expiry.
 - This is an initial web implementation, not a completed security audit.
-- Conflict markers are recorded, but per-field conflict-resolution UI is not yet implemented.
 - Auto-sync is active-page only; no service-worker/background sync.
 - Mobile SQLite adapter, cross-platform deterministic contract tests, two-device restore/recovery E2E, key rotation, OAuth quota/expiry testing, and CSP/XSS review remain outstanding.
+- Google Drive's `appDataFolder` is intentionally hidden from the normal Drive UI; it is application storage rather than a user-managed folder.
