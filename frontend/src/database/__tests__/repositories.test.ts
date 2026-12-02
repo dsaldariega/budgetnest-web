@@ -8,6 +8,11 @@ import {
 } from "../local-database";
 import {
   listLocalActivity,
+  listLocalRecurringRules,
+  saveLocalRecurringRule,
+  generateLocalRecurringEntries,
+  setLocalRecurringRuleActive,
+  removeLocalRecurringRule,
   listLocalGoalContributions,
   saveLocalGoalContribution,
   removeLocalGoalContribution,
@@ -221,4 +226,43 @@ test("transaction create rejects invalid amount and unavailable account", async 
     category: "Food", description: null, transaction_date: "2026-12-02",
     transfer_group_id: null, transfer_direction: null,
   }), /active account|amount/i);
+});
+
+test("recurring generation creates local transactions once and advances the anchored schedule", async () => {
+  const account = await saveLocalAccount({ name: "Primary", account_type: "bank", currency: "PHP", opening_balance: 0, is_archived: false }, false);
+  const rule = await saveLocalRecurringRule({
+    name: "Monthly salary", type: "income", amount: 25000, account_id: account.id,
+    category_id: "Salary", frequency: "monthly", interval_count: 1,
+    start_date: "2026-01-31", end_date: null,
+  });
+  const first = await generateLocalRecurringEntries("2026-02-28");
+  assert.deepEqual(first, { generatedCount: 2, skippedCount: 0 });
+  const db = getLocalDatabase();
+  const rows = (await db.transactions.toArray()).filter(row => row.recurring_rule_id === rule.id);
+  assert.deepEqual(rows.map(row => row.transaction_date).sort(), ["2026-01-31", "2026-02-28"]);
+  assert.ok(rows.every(row => row.transaction_type === "income" && row.amount === 25000 && row.category === "Salary"));
+  assert.equal((await db.recurring_rules.get(rule.id))?.next_occurrence_date, "2026-03-31");
+  const repeat = await generateLocalRecurringEntries("2026-02-28");
+  assert.deepEqual(repeat, { generatedCount: 0, skippedCount: 0 });
+  await db.recurring_rules.update(rule.id, { next_occurrence_date: "2026-01-31" });
+  const replay = await generateLocalRecurringEntries("2026-02-28");
+  assert.deepEqual(replay, { generatedCount: 0, skippedCount: 2 });
+});
+
+test("recurring rules can pause, resume, and be deleted without deleting generated history", async () => {
+  const account = await saveLocalAccount({ name: "Cash", account_type: "cash", currency: "PHP", opening_balance: 0, is_archived: false }, false);
+  const rule = await saveLocalRecurringRule({
+    name: "Weekly groceries", type: "expense", amount: 500, account_id: account.id,
+    category_id: "Groceries", frequency: "weekly", interval_count: 1,
+    start_date: "2026-12-01",
+  });
+  await setLocalRecurringRuleActive(rule.id, false);
+  assert.equal((await listLocalRecurringRules()).find(item => item.id === rule.id)?.is_active, false);
+  assert.deepEqual(await generateLocalRecurringEntries("2026-12-31"), { generatedCount: 0, skippedCount: 0 });
+  await setLocalRecurringRuleActive(rule.id, true);
+  assert.equal((await generateLocalRecurringEntries("2026-12-01")).generatedCount, 1);
+  const generatedId = "recurring-" + rule.id + "-2026-12-01";
+  await removeLocalRecurringRule(rule.id);
+  assert.ok((await getLocalDatabase().recurring_rules.get(rule.id))?.deletedAt);
+  assert.ok(await getLocalDatabase().transactions.get(generatedId));
 });

@@ -99,6 +99,7 @@ const navGroups = [
         href: "/subscriptions",
         icon: <AutorenewOutlined />,
       },
+      { label: "Recurring", href: "/recurring", icon: <AutorenewOutlined /> },
     ],
   },
   {

@@ -57,6 +57,8 @@ export interface TransactionRecord extends LocalRecord {
   transaction_date: string;
   transfer_group_id: string | null;
   transfer_direction: TransferDirection | null;
+  recurring_rule_id?: string | null;
+  recurring_occurrence_date?: string | null;
 }
 
 export interface SyncChange extends LocalRecord {
