@@ -270,7 +270,7 @@ export function LoansManager() {
       const [localAccounts, localLoans, localPayments] = await Promise.all([listLocalAccounts(), listLocalLoans(), listLocalLoanPayments()]);
       if (signal.aborted) return;
       setAccounts(localAccounts.map(a => ({ id:a.id, name:a.name, currency:a.currency, is_archived:a.is_archived })));
-      setLoans(localLoans.map(l => ({ ...l, created_at:l.createdAt })) as Loan[]);
+      setLoans(localLoans.map(l => ({ ...l, category: l.category ?? "personal_cash", created_at:l.createdAt })));
       setPayments(localPayments.map(p => ({ ...p, created_at:p.createdAt })) as Payment[]);
     } catch (cause) {
       if (!signal.aborted) setError(cause instanceof Error ? cause.message : "Unable to load loans.");
