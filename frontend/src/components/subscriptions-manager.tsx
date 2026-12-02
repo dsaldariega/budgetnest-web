@@ -12,8 +12,7 @@ import {
   Stack, Table, TableBody, TableCell, TableContainer, TableHead, TableRow,
   TextField, Tooltip, Typography,
 } from "@mui/material";
-import { apiRequest } from "@/lib/api";
-import { ensureLocalSubscriptions, listLocalAccounts, listLocalSubscriptions, listLocalSubscriptionPayments, saveLocalSubscription, updateLocalSubscription, removeLocalSubscription, saveLocalSubscriptionPayment, removeLocalSubscriptionPayment } from "@/database";
+import { listLocalAccounts, listLocalSubscriptions, listLocalSubscriptionPayments, saveLocalSubscription, updateLocalSubscription, removeLocalSubscription, saveLocalSubscriptionPayment, removeLocalSubscriptionPayment } from "@/database";
 import { SuccessToast } from "@/components/success-toast";
 import { addSubscriptionBillingPeriod } from "@/domain/subscription";
 
@@ -107,7 +106,7 @@ function SubscriptionDialog({
               <MenuItem value="active">Active</MenuItem><MenuItem value="inactive">Inactive</MenuItem>
             </TextField>
             {formError && <Alert severity="error">{formError}</Alert>}
-            <Alert severity="info">Recording a payment updates the billing date and payment history only. It will not create a transaction or change the linked account balance.</Alert>
+            <Alert severity="info">Recording a payment creates an expense transaction against the linked account and advances the next billing date.</Alert>
           </Stack>
         </DialogContent>
         <DialogActions sx={{ px: 3, pb: 2.5 }}>
@@ -150,7 +149,6 @@ export function SubscriptionsManager() {
     const { signal } = controller;
     setLoading(true); setError("");
     try {
-      await ensureLocalSubscriptions(async () => apiRequest<{ accounts: Account[]; subscriptions: Subscription[]; payments: Payment[] }>("/subscriptions", { signal }));
       if (signal.aborted) return;
       const [localAccounts, localSubscriptions, localPayments] = await Promise.all([listLocalAccounts(), listLocalSubscriptions(), listLocalSubscriptionPayments()]);
       setAccounts(localAccounts.map(a => ({id:a.id,name:a.name,currency:a.currency,is_archived:a.is_archived})));
@@ -249,7 +247,7 @@ export function SubscriptionsManager() {
     try {
       await saveLocalSubscriptionPayment(paymentTarget.id,{user_id:"local",amount,paid_date:paymentDate,notes:paymentNotes.trim()||null});
       setPaymentTarget(null);
-      setNotice("Payment recorded. Next billing date updated.");
+      setNotice("Payment recorded as an expense. Next billing date updated.");
       await loadData();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Unable to record subscription payment.");
@@ -263,7 +261,7 @@ export function SubscriptionsManager() {
     setSaving(true); setError("");
     try {
       await removeLocalSubscriptionPayment(historyTarget.id,payment.id);
-      setNotice("Payment history deleted. The next billing date was restored when it was the immediately preceding billing cycle.");
+      setNotice("Payment and linked expense removed. The next billing date was restored when it was the immediately preceding billing cycle.");
       await loadData();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Unable to delete payment history.");

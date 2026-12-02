@@ -18,6 +18,7 @@ import {
   saveLocalSubscription,
   saveLocalSubscriptionPayment,
   removeLocalSubscriptionPayment,
+  removeLocalSubscription,
   saveLocalAccount,
   saveLocalTransaction,
   saveLocalTransfer,
@@ -93,7 +94,8 @@ test("loan payment repository records an allocated payment and activity", async 
   assert.ok((await listLocalActivity()).some(item => item.action === "loan.payment_recorded"));
 });
 
-test("subscription payment advances and deleting the latest payment restores its billing date", async () => {
+test("subscription payment creates a linked expense and deleting the latest payment reverses it", async () => {
+  await saveLocalAccount({ id: "account-1", name: "Primary", account_type: "cash", currency: "PHP", opening_balance: 10000, is_archived: false }, false);
   const subscription = await saveLocalSubscription({
     user_id: "local", account_id: "account-1", name: "Monthly service", amount: 100,
     billing_frequency: "monthly", next_billing_date: "2026-01-31",
@@ -103,8 +105,26 @@ test("subscription payment advances and deleting the latest payment restores its
     user_id: "local", amount: 100, paid_date: "2026-01-31", notes: null,
   });
   assert.equal((await getLocalDatabase().subscriptions.get(subscription.id))?.next_billing_date, "2026-02-28");
+  const db = getLocalDatabase();
+  const linked = await db.transactions.get("subscription-payment-" + payment.id);
+  assert.equal(linked?.transaction_type, "expense");
+  assert.equal(linked?.account_id, "account-1");
+  assert.equal(linked?.amount, 100);
+  assert.equal(linked?.transaction_date, "2026-01-31");
   await removeLocalSubscriptionPayment(subscription.id, payment.id);
-  assert.equal((await getLocalDatabase().subscriptions.get(subscription.id))?.next_billing_date, "2026-01-31");
+  assert.equal((await db.subscriptions.get(subscription.id))?.next_billing_date, "2026-01-31");
+  assert.ok((await db.transactions.get("subscription-payment-" + payment.id))?.deletedAt);
+});
+
+test("deleting a subscription tombstones its payment history and linked expense transactions", async () => {
+  await saveLocalAccount({ id: "account-1", name: "Primary", account_type: "cash", currency: "PHP", opening_balance: 10000, is_archived: false }, false);
+  const subscription = await saveLocalSubscription({ user_id: "local", account_id: "account-1", name: "Cloud storage", amount: 50, billing_frequency: "monthly", next_billing_date: "2026-01-01", category: "Cloud storage", notes: null, is_active: true });
+  const payment = await saveLocalSubscriptionPayment(subscription.id, { user_id: "local", amount: 50, paid_date: "2026-01-01", notes: null });
+  await removeLocalSubscription(subscription.id);
+  const db = getLocalDatabase();
+  assert.ok((await db.subscriptions.get(subscription.id))?.deletedAt);
+  assert.ok((await db.subscriptionPayments.get(payment.id))?.deletedAt);
+  assert.ok((await db.transactions.get("subscription-payment-" + payment.id))?.deletedAt);
 });
 
 test("budget and goal repositories persist records and append activity", async () => {

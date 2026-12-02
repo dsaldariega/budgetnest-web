@@ -161,25 +161,70 @@ export async function removeLocalLoanPayment(loanId:string,paymentId:string){con
 
 export type SubscriptionInput = Omit<import("./local-database").SubscriptionRecord,"id"|"createdAt"|"updatedAt"|"deletedAt">&{id?:string}&Partial<Pick<import("./local-database").SubscriptionRecord,"createdAt"|"updatedAt">>;
 export type SubscriptionPaymentInput = Omit<import("./local-database").SubscriptionPaymentRecord,"id"|"createdAt"|"updatedAt"|"deletedAt">&{id?:string}&Partial<Pick<import("./local-database").SubscriptionPaymentRecord,"createdAt"|"updatedAt">>;
+function assertSubscriptionDate(value:string,label:string){
+ const match=/^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+ if(!match)throw new Error("Enter a valid "+label+".");
+ const date=new Date(Date.UTC(Number(match[1]),Number(match[2])-1,Number(match[3])));
+ if(date.toISOString().slice(0,10)!==value)throw new Error("Enter a valid "+label+".");
+}
 export async function listLocalSubscriptions(includeDeleted=false){return new LocalRepository(getLocalDatabase().subscriptions).list(includeDeleted);}
-export async function saveLocalSubscription(input:SubscriptionInput){const{id,...rest}=input;const row=await new LocalRepository(getLocalDatabase().subscriptions).put({id:id||newId(),...rest});await recordLocalActivity("subscription.created","subscription",row.id,{name:row.name});return row;}
-export async function updateLocalSubscription(id:string,patch:Partial<Omit<import("./local-database").SubscriptionRecord,"id"|"createdAt"|"updatedAt">>){const row=await new LocalRepository(getLocalDatabase().subscriptions).update(id,patch);await recordLocalActivity(patch.is_active!==undefined?"subscription.status_updated":"subscription.updated","subscription",row.id,{name:row.name,is_active:row.is_active});return row;}
-export async function removeLocalSubscription(id:string){const db=getLocalDatabase(),row=await db.subscriptions.get(id);if(!row||row.deletedAt)return;const now=timestamp();await db.transaction("rw",db.subscriptions,db.subscriptionPayments,async()=>{await db.subscriptions.put({...row,updatedAt:now,deletedAt:now});for(const p of await db.subscriptionPayments.where("subscription_id").equals(id).toArray())await db.subscriptionPayments.put({...p,updatedAt:now,deletedAt:now});});await recordLocalActivity("subscription.deleted","subscription",id,{name:row.name});}
+export async function saveLocalSubscription(input:SubscriptionInput){
+ const db=getLocalDatabase(),account=await db.accounts.get(input.account_id);
+ if(!account||account.deletedAt||account.is_archived)throw new Error("Choose an active account.");
+ if(!input.name.trim()||!Number.isFinite(input.amount)||input.amount<=0)throw new Error("Enter a valid subscription name and amount.");
+ assertSubscriptionDate(input.next_billing_date,"next billing date");
+ const row=await new LocalRepository(db.subscriptions).put({...input,id:input.id||newId()});
+ await recordLocalActivity("subscription.created","subscription",row.id,{name:row.name});return row;
+}
+export async function updateLocalSubscription(id:string,patch:Partial<Omit<import("./local-database").SubscriptionRecord,"id"|"createdAt"|"updatedAt">>){
+ const db=getLocalDatabase(),existing=await db.subscriptions.get(id);
+ if(!existing||existing.deletedAt)throw new Error("Subscription was not found.");
+ if(patch.account_id){const account=await db.accounts.get(patch.account_id);if(!account||account.deletedAt||account.is_archived)throw new Error("Choose an active account.");}
+ if(patch.amount!==undefined&&(!Number.isFinite(patch.amount)||patch.amount<=0))throw new Error("Subscription amount must be greater than zero.");
+ if(patch.name!==undefined&&!patch.name.trim())throw new Error("Enter a subscription name.");
+ if(patch.next_billing_date)assertSubscriptionDate(patch.next_billing_date,"next billing date");
+ const payments=(await db.subscriptionPayments.where("subscription_id").equals(id).toArray()).filter(p=>!p.deletedAt);
+ if(payments.length&&((patch.account_id&&patch.account_id!==existing.account_id)||(patch.category!==undefined&&patch.category!==existing.category)))throw new Error("Linked account and category cannot be changed after payments have been recorded.");
+ const row=await new LocalRepository(db.subscriptions).update(id,patch);
+ await recordLocalActivity(patch.is_active!==undefined?"subscription.status_updated":"subscription.updated","subscription",row.id,{name:row.name,is_active:row.is_active});return row;
+}
+export async function removeLocalSubscription(id:string){
+ const db=getLocalDatabase(),row=await db.subscriptions.get(id);if(!row||row.deletedAt)return;
+ const now=timestamp(),payments=await db.subscriptionPayments.where("subscription_id").equals(id).toArray();
+ await db.transaction("rw",db.subscriptions,db.subscriptionPayments,db.transactions,async()=>{
+  await db.subscriptions.put({...row,updatedAt:now,deletedAt:now});
+  for(const p of payments){if(!p.deletedAt)await db.subscriptionPayments.put({...p,updatedAt:now,deletedAt:now});const linked=await db.transactions.get("subscription-payment-"+p.id);if(linked&&!linked.deletedAt)await db.transactions.put({...linked,updatedAt:now,deletedAt:now});}
+ });
+ await recordLocalActivity("subscription.deleted","subscription",id,{name:row.name,payments:payments.length});
+}
 export async function listLocalSubscriptionPayments(includeDeleted=false){return new LocalRepository(getLocalDatabase().subscriptionPayments).list(includeDeleted);}
 export async function saveLocalSubscriptionPayment(subscriptionId:string,input:{user_id:string;amount:number;paid_date:string;notes:string|null}){
- const db=getLocalDatabase(),subscription=await db.subscriptions.get(subscriptionId);if(!subscription||subscription.deletedAt)throw new Error("Subscription not found.");
+ const db=getLocalDatabase(),subscription=await db.subscriptions.get(subscriptionId);
+ if(!subscription||subscription.deletedAt)throw new Error("Subscription not found.");
+ if(!subscription.is_active)throw new Error("Resume the subscription before recording a payment.");
+ if(!Number.isFinite(input.amount)||input.amount<=0)throw new Error("Payment amount must be greater than zero.");
+ assertSubscriptionDate(input.paid_date,"payment date");
+ const account=await db.accounts.get(subscription.account_id);if(!account||account.deletedAt||account.is_archived)throw new Error("The linked account is unavailable. Choose an active account before recording a payment.");
  const {addSubscriptionBillingPeriod}=await import("@/domain/subscription");
- const billingDate=subscription.next_billing_date; const nextBillingDate=addSubscriptionBillingPeriod(billingDate,subscription.billing_frequency); const now=timestamp();
+ const billingDate=subscription.next_billing_date;assertSubscriptionDate(billingDate,"billing date");
+ const nextBillingDate=addSubscriptionBillingPeriod(billingDate,subscription.billing_frequency),now=timestamp();
  const payment={id:newId(),user_id:input.user_id,subscription_id:subscriptionId,amount:Number(input.amount),billing_date:billingDate,paid_date:input.paid_date,notes:input.notes,createdAt:now,updatedAt:now};
- await db.transaction("rw",db.subscriptionPayments,db.subscriptions,async()=>{await db.subscriptionPayments.put(payment);await db.subscriptions.put({...subscription,next_billing_date:nextBillingDate,updatedAt:now});}); await recordLocalActivity("subscription.payment_recorded","subscription",subscriptionId,{amount:payment.amount}); return payment;
+ const transaction={id:"subscription-payment-"+payment.id,account_id:subscription.account_id,transaction_type:"expense" as const,amount:payment.amount,category:subscription.category,description:"Subscription payment: "+subscription.name,transaction_date:billingDate,transfer_group_id:null,transfer_direction:null,createdAt:now,updatedAt:now};
+ await db.transaction("rw",db.subscriptionPayments,db.subscriptions,db.transactions,async()=>{
+  const current=await db.subscriptions.get(subscriptionId);if(!current||current.deletedAt||!current.is_active||current.next_billing_date!==billingDate)throw new Error("Subscription billing schedule changed. Please try again.");
+  await db.subscriptionPayments.add(payment);await db.transactions.add(transaction);await db.subscriptions.put({...current,next_billing_date:nextBillingDate,updatedAt:now});
+ });
+ await recordLocalActivity("subscription.payment_recorded","subscription",subscriptionId,{amount:payment.amount,payment_id:payment.id});return payment;
 }
 export async function removeLocalSubscriptionPayment(subscriptionId:string,paymentId:string){
  const db=getLocalDatabase(),subscription=await db.subscriptions.get(subscriptionId),payment=await db.subscriptionPayments.get(paymentId);
  if(!subscription||subscription.deletedAt)throw new Error("Subscription not found.");if(!payment||payment.deletedAt||payment.subscription_id!==subscriptionId)throw new Error("Payment history entry not found.");
- const {addSubscriptionBillingPeriod}=await import("@/domain/subscription"); const now=timestamp();
- let nextDate=subscription.next_billing_date;
- if(nextDate===addSubscriptionBillingPeriod(payment.billing_date,subscription.billing_frequency)) nextDate=payment.billing_date;
- await db.transaction("rw",db.subscriptionPayments,db.subscriptions,async()=>{await db.subscriptionPayments.put({...payment,updatedAt:now,deletedAt:now});await db.subscriptions.put({...subscription,next_billing_date:nextDate,updatedAt:now});});await recordLocalActivity("subscription.payment_deleted","subscription",subscriptionId,{payment_id:paymentId});
+ const {addSubscriptionBillingPeriod}=await import("@/domain/subscription");const now=timestamp();let nextDate=subscription.next_billing_date;
+ if(nextDate===addSubscriptionBillingPeriod(payment.billing_date,subscription.billing_frequency))nextDate=payment.billing_date;
+ await db.transaction("rw",db.subscriptionPayments,db.subscriptions,db.transactions,async()=>{
+  await db.subscriptionPayments.put({...payment,updatedAt:now,deletedAt:now});const linked=await db.transactions.get("subscription-payment-"+payment.id);if(linked&&!linked.deletedAt)await db.transactions.put({...linked,updatedAt:now,deletedAt:now});await db.subscriptions.put({...subscription,next_billing_date:nextDate,updatedAt:now});
+ });
+ await recordLocalActivity("subscription.payment_deleted","subscription",subscriptionId,{payment_id:paymentId});
 }
 
 
