@@ -10,6 +10,8 @@ import { getLocalDatabase, listLocalAccounts, listLocalTransactions, recordLocal
 import { useThemeMode } from "@/components/theme-provider";
 import { GoogleDriveSyncManager } from "@/components/google-drive-sync-manager";
 import { createCompleteWebCanonicalSnapshot } from "@/sync/complete-adapters";
+import { restoreCompleteWebCanonicalSnapshot } from "@/sync/complete-import";
+import { validateCanonicalSnapshot } from "@/sync/contract";
 
 const currencies = [
   { code: "PHP", name: "Philippine Peso" }, { code: "USD", name: "US Dollar" },
@@ -74,6 +76,7 @@ export function LocalSettingsManager() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [exportingBackup, setExportingBackup] = useState(false);
+  const [importingBackup, setImportingBackup] = useState(false);
   const [recordCounts, setRecordCounts] = useState<Record<string, number>>({});
 
   useEffect(() => {
@@ -119,6 +122,24 @@ export function LocalSettingsManager() {
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Unable to create a complete backup. Check your local data for unresolved references.");
     } finally { setExportingBackup(false); }
+  }
+
+  async function importFullBackup(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0]; event.target.value = "";
+    if (!file) return;
+    setImportingBackup(true); setError(""); setNotice("");
+    try {
+      if (file.size > 10 * 1024 * 1024) throw new Error("Choose a BudgetNest JSON backup smaller than 10 MB.");
+      const parsed = JSON.parse(await file.text()) as unknown;
+      validateCanonicalSnapshot(parsed);
+      await restoreCompleteWebCanonicalSnapshot(parsed);
+      setNotice("Complete BudgetNest backup imported successfully. Refreshing the page…");
+      window.setTimeout(() => window.location.reload(), 250);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Unable to import the BudgetNest backup.");
+    } finally {
+      setImportingBackup(false);
+    }
   }
 
   async function exportTransactions() {
@@ -252,9 +273,15 @@ export function LocalSettingsManager() {
               Export all supported BudgetNest financial collections into one versioned JSON snapshot. This includes accounts, transactions, budgets, goals and contributions, recurring rules, subscriptions and payments, loans and repayments, activity history, and app preferences. It does not include login credentials or Google authorization tokens.
             </Typography>
           </Box>
-          <Button variant="contained" startIcon={exportingBackup ? <CircularProgress size={16} color="inherit" /> : <BackupRounded />} onClick={() => void exportFullBackup()} disabled={exportingBackup}>
-            {exportingBackup ? "Preparing backup…" : "Export complete backup"}
-          </Button>
+          <Stack direction={{ xs: "column", sm: "row" }} spacing={1.2}>
+            <Button variant="contained" startIcon={exportingBackup ? <CircularProgress size={16} color="inherit" /> : <BackupRounded />} onClick={() => void exportFullBackup()} disabled={exportingBackup || importingBackup}>
+              {exportingBackup ? "Preparing backup…" : "Export complete backup"}
+            </Button>
+            <Button variant="outlined" component="label" startIcon={importingBackup ? <CircularProgress size={16} color="inherit" /> : <FileUploadRounded />} disabled={exportingBackup || importingBackup}>
+              {importingBackup ? "Importing…" : "Import backup to empty device"}
+              <input hidden type="file" accept=".json,application/json" onChange={event => void importFullBackup(event)} />
+            </Button>
+          </Stack>
           <Typography variant="caption" color="text.secondary">
             {Object.values(recordCounts).reduce((sum, count) => sum + count, 0).toLocaleString()} local records across {Object.keys(recordCounts).length} local collections. Export is read-only and does not change data on this device.
           </Typography>
