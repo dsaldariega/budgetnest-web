@@ -70,7 +70,7 @@ export function ThemeProvider({
   initialPreference?: ThemePreference;
 }) {
   const preference = useSyncExternalStore(subscribeThemePreference, getThemePreferenceSnapshot, () => initialPreference);
-  const systemMode = useSyncExternalStore(subscribeSystemMode, getSystemModeSnapshot, () => "light");
+  const systemMode = useSyncExternalStore<ResolvedThemeMode>(subscribeSystemMode, getSystemModeSnapshot, (): ResolvedThemeMode => "light");
 
   useEffect(() => {
     try {
