@@ -15,6 +15,8 @@ test("wrong passphrase and tampered ciphertext are rejected",async()=>{
  const tampered={...result.envelope,payload:{...result.envelope.payload,ciphertext:result.envelope.payload.ciphertext.slice(0,-4)+"AAAA"}};
  await assert.rejects(()=>decryptBackup(tampered,key));
 });
+test("baseline merge accepts a one-sided edit without conflict",()=>{const b=snap({accounts:[{id:"same",name:"Original"}]}),l=snap({accounts:[{id:"same",name:"Local"}]}),r=snap({accounts:[{id:"same",name:"Original"}]});const x=mergeSnapshots(l,r,b);assert.deepEqual(x.merged.accounts,l.collections.accounts);assert.equal(x.conflicts.length,0);});
+test("baseline merge reports concurrent edits",()=>{const b=snap({accounts:[{id:"same",name:"Original"}]}),l=snap({accounts:[{id:"same",name:"Local"}]}),r=snap({accounts:[{id:"same",name:"Remote"}]});assert.equal(mergeSnapshots(l,r,b).conflicts.length,1);});
 test("independent records merge and divergent same-id edits become conflicts",()=>{
  const local=snap({accounts:[{id:"same",name:"Local"},{id:"local",name:"Local"}]});
  const remote=snap({accounts:[{id:"same",name:"Remote"},{id:"remote",name:"Remote"}]});

@@ -1,6 +1,7 @@
 import { getLocalDatabase } from "@/database/local-database";
 import type { BackupSnapshot } from "./crypto";
 const NAMES=["accounts","transactions","budgets","goals","loans","loanPayments","subscriptions","subscriptionPayments","activity","settings","guestState"] as const;
+export type SyncConflictPayload={collection:string;id:string;local:Record<string,unknown>;remote:Record<string,unknown>};
 export async function createLocalSnapshot():Promise<BackupSnapshot>{
  const db=getLocalDatabase(),setting=await db.settings.get("syncDeviceId"),deviceId=typeof setting?.value==="string"?setting.value:crypto.randomUUID();
  if(!setting){const now=new Date().toISOString();await db.settings.put({id:"syncDeviceId",key:"syncDeviceId",value:deviceId,createdAt:now,updatedAt:now});}
@@ -21,8 +22,10 @@ export async function saveSyncConflicts(items:Array<{collection:string;id:string
  await db.transaction("rw",db.syncConflicts,async()=>{
   for(const item of items){const conflictId=`${item.collection}:${item.id}`,old=await db.syncConflicts.where("conflictId").equals(conflictId).first();
    if(old?.status==="pending")continue;
-   await db.syncConflicts.put({id:crypto.randomUUID(),conflictId,entityType:item.collection,entityId:item.id,localChangeId:"local-snapshot",remoteChangeId:"drive-snapshot",status:"pending",createdAt:now,updatedAt:now});
+   await db.syncConflicts.put({id:crypto.randomUUID(),conflictId,entityType:item.collection,entityId:item.id,localChangeId:"local-snapshot",remoteChangeId:"drive-snapshot",localPayload:item.local,remotePayload:item.remote,status:"pending",createdAt:now,updatedAt:now});
   }
  });
 }
+export async function listPendingSyncConflicts(){return getLocalDatabase().syncConflicts.where("status").equals("pending").toArray();}
+export async function resolveSyncConflict(conflictId:string,resolution:"keep-local"|"keep-remote"){const db=getLocalDatabase(),c=await db.syncConflicts.where("conflictId").equals(conflictId).first();if(!c||c.status!=="pending"||!c.localPayload||!c.remotePayload)throw new Error("That sync conflict is no longer available.");const table=db.table(c.entityType),record=resolution==="keep-local"?c.localPayload:c.remotePayload;await db.transaction("rw",table,db.syncConflicts,async()=>{await table.put(record);await db.syncConflicts.update(c.id,{status:"resolved",resolution,updatedAt:new Date().toISOString()});});}
 export async function countPendingSyncConflicts(){return getLocalDatabase().syncConflicts.where("status").equals("pending").count();}

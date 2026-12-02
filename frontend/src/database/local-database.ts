@@ -46,6 +46,8 @@ export interface SyncConflict extends LocalRecord {
   entityId: string;
   localChangeId: string;
   remoteChangeId: string;
+  localPayload?: Record<string, unknown>;
+  remotePayload?: Record<string, unknown>;
   status: "pending" | "resolved" | "dismissed";
   resolution?: "keep-local" | "keep-remote" | "keep-both" | "manual";
 }
