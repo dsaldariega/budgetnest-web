@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState, useRef } from "react";
+import { useRouter } from "next/navigation";
 import {
   AddRounded, DeleteOutlineRounded, EditOutlined, MoreHorizRounded,
   PaymentsRounded, RefreshRounded, SearchRounded, TrendingDownRounded,
@@ -195,6 +196,7 @@ function PaymentDialog({ open, loan, currency, remainingPrincipal, accruedIntere
 }
 
 export function LoansManager() {
+  const router = useRouter();
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [loans, setLoans] = useState<Loan[]>([]);
   const [payments, setPayments] = useState<Payment[]>([]);
@@ -332,7 +334,7 @@ export function LoansManager() {
     </Stack>
     {error && <Alert severity="error" onClose={() => setError("")}>{error}</Alert>}
     <SuccessToast message={notice} onClose={() => setNotice("")} />
-    {!accounts.some(a => !a.is_archived) && !loading && <Alert severity="info" action={<Button color="inherit" size="small" onClick={() => window.location.assign("/accounts")}>Go to accounts</Button>}>Add an active account before creating a loan.</Alert>}
+    {!accounts.some(a => !a.is_archived) && !loading && <Alert severity="info" action={<Button color="inherit" size="small" onClick={() => router.push("/accounts")}>Go to accounts</Button>}>Add an active account before creating a loan.</Alert>}
     <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", md: "repeat(3,minmax(0,1fr))" }, gap: 2 }}>
       <Paper variant="outlined" sx={{ p: 2.3, borderRadius: 1.5 }}><Stack direction="row" alignItems="center" spacing={1.3}><Avatar sx={{ bgcolor: "action.hover", color: "primary.main" }}><PaymentsRounded /></Avatar><Box><Typography variant="caption" color="text.secondary">Active loans</Typography><Typography variant="h6" fontWeight={700}>{activeRows.length}</Typography></Box></Stack></Paper>
       <Paper variant="outlined" sx={{ p: 2.3, borderRadius: 1.5 }}><Stack direction="row" alignItems="center" spacing={1.3}><Avatar sx={{ bgcolor: "action.hover", color: "warning.main" }}><TrendingDownRounded /></Avatar><Box><Typography variant="caption" color="text.secondary">Outstanding balance</Typography><Typography variant="h6" fontWeight={700} sx={{ fontSize: { xs: 18, sm: 20 } }}>{balanceLabel}</Typography></Box></Stack></Paper>

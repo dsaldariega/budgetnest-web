@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState, useRef } from "react";
+import { useRouter } from "next/navigation";
 import {
   AddRounded, AutorenewRounded, CalendarMonthRounded, DeleteOutlineRounded,
   EditOutlined, HistoryRounded, MoreHorizRounded, RefreshRounded, SearchRounded,
@@ -118,6 +119,7 @@ function SubscriptionDialog({
 }
 
 export function SubscriptionsManager() {
+  const router = useRouter();
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [subscriptions, setSubscriptions] = useState<Subscription[]>([]);
   const [payments, setPayments] = useState<Payment[]>([]);
@@ -295,7 +297,7 @@ export function SubscriptionsManager() {
       </Stack>
       {error && <Alert severity="error" onClose={() => setError("")}>{error}</Alert>}
       <SuccessToast message={notice} onClose={() => setNotice("")} />
-      {!accounts.some(a => !a.is_archived) && !loading && <Alert severity="info" action={<Button color="inherit" size="small" onClick={() => window.location.assign("/accounts")}>Go to accounts</Button>}>Add an active account before creating a subscription.</Alert>}
+      {!accounts.some(a => !a.is_archived) && !loading && <Alert severity="info" action={<Button color="inherit" size="small" onClick={() => router.push("/accounts")}>Go to accounts</Button>}>Add an active account before creating a subscription.</Alert>}
       <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", md: "repeat(3,minmax(0,1fr))" }, gap: 2 }}>
         <Paper variant="outlined" sx={{ p: 2.3, borderRadius: 1.5 }}><Stack direction="row" alignItems="center" spacing={1.3}><Avatar sx={{ bgcolor: "action.hover", color: "primary.main" }}><SubscriptionsRounded /></Avatar><Box><Typography variant="caption" color="text.secondary">Active subscriptions</Typography><Typography variant="h6" fontWeight={700}>{active.length}</Typography></Box></Stack></Paper>
         <Paper variant="outlined" sx={{ p: 2.3, borderRadius: 1.5 }}><Stack direction="row" alignItems="center" spacing={1.3}><Avatar sx={{ bgcolor: "action.hover", color: "info.main" }}><CalendarMonthRounded /></Avatar><Box><Typography variant="caption" color="text.secondary">Estimated monthly cost</Typography><Typography variant="h6" fontWeight={700} sx={{ fontSize: { xs: 17, sm: 20 } }}>{monthlyEstimate}</Typography></Box></Stack></Paper>

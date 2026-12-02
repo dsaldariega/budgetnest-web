@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState, useRef } from "react";
+import { useRouter } from "next/navigation";
 import {
   AddRounded,
   CalendarMonthRounded,
@@ -431,6 +432,7 @@ function BudgetDialog({
 }
 
 export function BudgetsManager() {
+  const router = useRouter();
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [budgets, setBudgets] = useState<Budget[]>([]);
   const [expenses, setExpenses] = useState<Expense[]>([]);
@@ -641,7 +643,7 @@ export function BudgetsManager() {
             <Button
               color="inherit"
               size="small"
-              onClick={() => window.location.assign("/accounts")}
+              onClick={() => router.push("/accounts")}
             >
               Go to accounts
             </Button>

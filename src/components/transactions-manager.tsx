@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState, useRef } from "react";
+import { useRouter } from "next/navigation";
 import {
   AddRounded,
   ArrowDownwardRounded,
@@ -357,6 +358,7 @@ function TransactionDialog({
 }
 
 export function TransactionsManager() {
+  const router = useRouter();
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [loading, setLoading] = useState(true);
@@ -628,7 +630,7 @@ export function TransactionsManager() {
             <Button
               color="inherit"
               size="small"
-              onClick={() => window.location.assign("/accounts")}
+              onClick={() => router.push("/accounts")}
             >
               Go to accounts
             </Button>
