@@ -12,6 +12,7 @@ import {
 } from "@mui/material";
 
 import { listLocalAccounts, listLocalGoals, saveLocalGoal, updateLocalGoal, removeLocalGoal, listLocalGoalContributions, saveLocalGoalContribution, removeLocalGoalContribution } from "@/database";
+import { calculateGoalSavedAmount } from "@/domain/goal";
 import { SuccessToast } from "@/components/success-toast";
 
 type GoalStatus = "active" | "completed" | "paused";
@@ -201,7 +202,7 @@ export function GoalsManager() {
   );
   const contributionsByGoal = new Map<string, typeof contributions>();
   contributions.forEach(item => contributionsByGoal.set(item.goal_id, [...(contributionsByGoal.get(item.goal_id) ?? []), item]));
-  const currentTotal = (goal: Goal) => Number(goal.current_amount) + (contributionsByGoal.get(goal.id) ?? []).reduce((sum,item) => sum + Number(item.amount), 0);
+  const currentTotal = (goal: Goal) => calculateGoalSavedAmount(Number(goal.current_amount), contributionsByGoal.get(goal.id) ?? []);
   const activeGoals = goals.filter(g => g.status === "active");
   const completedGoals = goals.filter(g => g.status === "completed");
   const totalProgressByCurrency = new Map<string, { saved: number; target: number }>();

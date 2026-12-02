@@ -30,7 +30,8 @@ import {
   Stack,
   Typography,
 } from "@mui/material";
-import { getLocalDatabase, listLocalAccounts, listLocalTransactions, listLocalBudgets, listLocalGoals, listLocalSubscriptions } from "@/database";
+import { getLocalDatabase, listLocalAccounts, listLocalTransactions, listLocalBudgets, listLocalGoals, listLocalGoalContributions, listLocalSubscriptions } from "@/database";
+import { calculateGoalSavedAmount } from "@/domain/goal";
 
 type Account = {
   id: string;
@@ -372,6 +373,7 @@ export function DashboardManager() {
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [budgets, setBudgets] = useState<Budget[]>([]);
   const [goals, setGoals] = useState<Goal[]>([]);
+  const [goalContributions, setGoalContributions] = useState<Array<{ goal_id: string; amount: number }>>([]);
   const [subscriptions, setSubscriptions] = useState<Subscription[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -382,11 +384,12 @@ export function DashboardManager() {
     setLoading(true);
     setError("");
     try {
-      const [localAccounts, localTransactions, localBudgets, localGoals, localSubscriptions, currencySetting] = await Promise.all([
+      const [localAccounts, localTransactions, localBudgets, localGoals, localGoalContributions, localSubscriptions, currencySetting] = await Promise.all([
         listLocalAccounts(),
         listLocalTransactions(),
         listLocalBudgets(),
         listLocalGoals(),
+        listLocalGoalContributions(),
         listLocalSubscriptions(),
         getLocalDatabase().settings.get("defaultCurrency"),
       ]);
@@ -394,6 +397,7 @@ export function DashboardManager() {
       setTransactions(localTransactions as Transaction[]);
       setBudgets(localBudgets as Budget[]);
       setGoals(localGoals as Goal[]);
+      setGoalContributions(localGoalContributions);
       setSubscriptions(localSubscriptions as Subscription[]);
       setDefaultCurrency(typeof currencySetting?.value === "string" ? currencySetting.value : "PHP");
       setNow(new Date());
@@ -506,7 +510,10 @@ export function DashboardManager() {
         .filter(
           (goal) => accountMap.get(goal.account_id)?.currency === currency,
         )
-        .reduce((sum, goal) => sum + Number(goal.current_amount), 0),
+        .reduce((sum, goal) => sum + calculateGoalSavedAmount(
+          Number(goal.current_amount),
+          goalContributions.filter(item => item.goal_id === goal.id),
+        ), 0),
       target: activeGoals
         .filter(
           (goal) => accountMap.get(goal.account_id)?.currency === currency,
