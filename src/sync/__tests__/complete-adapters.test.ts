@@ -42,3 +42,21 @@ test("complete snapshot exports canonical collections but excludes internal sync
   await closeLocalDatabase();
   await Dexie.delete("BudgetNest");
 });
+
+test("canonical exports persist and reuse a stable device ID", async () => {
+  Object.defineProperty(globalThis, "window", { value: {}, configurable: true });
+  await closeLocalDatabase();
+  await Dexie.delete("BudgetNest");
+  const db = getLocalDatabase();
+  const now = "2026-12-02T00:00:00.000Z";
+
+  const first = await createCompleteWebCanonicalSnapshot("first-device", now);
+  assert.equal(first.deviceId, "first-device");
+  assert.equal((await db.settings.get("syncDeviceId"))?.value, "first-device");
+
+  const second = await createCompleteWebCanonicalSnapshot("new-random-fallback", now);
+  assert.equal(second.deviceId, "first-device");
+
+  await closeLocalDatabase();
+  await Dexie.delete("BudgetNest");
+});

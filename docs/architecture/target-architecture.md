@@ -23,8 +23,9 @@ The Google Drive workflow currently encrypts and merges a **web-local snapshot f
 - Accounts, transactions, transfers, budgets, goals, goal contributions, loans, loan payments, subscriptions, subscription payments, recurring rules, activity, and settings use local IndexedDB repositories.
 - Dashboard and reports read local financial collections.
 - Legacy migration helpers remain for importing data from the former API-backed application; they are not runtime API dependencies.
-- The Settings workflow supports encrypted Google Drive backup and restore.
-- The active Drive workflow uses a versioned web-local snapshot containing Dexie-shaped records. It merges snapshots and surfaces same-record conflicts.
+- The Settings workflow supports portable canonical JSON export/import and a separate encrypted Google Drive backup.
+- Portable JSON files are unencrypted and must be stored securely; the Settings UI warns users before export.
+- The active Drive workflow still uses a versioned web-local snapshot containing Dexie-shaped records. It merges snapshots and surfaces same-record conflicts; canonical JSON is not yet wired into Drive.
 - Restore is restricted to an empty local workspace and applies records inside a Dexie transaction.
 - Backup validation checks record structure, collection-specific fields, references, and paired transfer invariants before accepting a snapshot.
 - Existing encrypted backups may contain loan records without a category; restore normalizes those older records to the legacy-compatible `personal_cash` category.

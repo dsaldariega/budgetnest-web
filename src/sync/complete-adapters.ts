@@ -10,7 +10,13 @@ function details(value:unknown):Record<string,unknown>{return value!==null&&type
 /** Complete read-only export wrapper for all 13 canonical collections. */
 export async function createCompleteWebCanonicalSnapshot(deviceId:string,exportedAt=new Date().toISOString()):Promise<CanonicalSnapshot>{
  const db=getLocalDatabase();
- const core=await createWebCanonicalSnapshot(deviceId,["accounts","categories","transactions","budgets","savings_goals","goal_contributions"],exportedAt);
+ const existingDevice=await db.settings.get("syncDeviceId");
+ const stableDeviceId=typeof existingDevice?.value==="string"&&existingDevice.value.trim()
+  ?existingDevice.value:deviceId;
+ if(stableDeviceId!==existingDevice?.value){
+  await db.settings.put({id:"syncDeviceId",key:"syncDeviceId",value:stableDeviceId,createdAt:exportedAt,updatedAt:exportedAt});
+ }
+ const core=await createWebCanonicalSnapshot(stableDeviceId,["accounts","categories","transactions","budgets","savings_goals","goal_contributions"],exportedAt);
  const accounts=await db.accounts.toArray(),categories=await db.categories.toArray();
  core.collections.recurring_rules=(await db.recurring_rules.toArray()).map(r=>{const a=accountFor(accounts,r.account_id,`Recurring rule ${r.id}`);if(!categories.some(c=>c.id===r.category_id))throw new Error(`Recurring rule ${r.id} references a missing category.`);return{id:r.id,...stamp(r.createdAt,r.updatedAt,r.deletedAt),name:r.name,type:r.type,amountMinor:minor(r.amount,a.currency,`Recurring rule ${r.id}`),accountId:r.account_id,categoryId:r.category_id,frequency:r.frequency,intervalCount:r.interval_count,startDate:r.start_date,nextOccurrenceDate:r.next_occurrence_date,endDate:r.end_date,isActive:r.is_active,notes:r.notes,currencyCode:a.currency.toUpperCase()};});
  const loans=await db.loans.toArray(),loanMap=new Map(loans.map(x=>[x.id,x]));

@@ -272,6 +272,9 @@ export function LocalSettingsManager() {
             <Typography variant="body2" color="text.secondary" sx={{ mt: 0.8 }}>
               Export all supported BudgetNest financial collections into one versioned JSON snapshot. This includes accounts, transactions, budgets, goals and contributions, recurring rules, subscriptions and payments, loans and repayments, activity history, and app preferences. It does not include login credentials or Google authorization tokens.
             </Typography>
+            <Alert severity="warning">
+              Portable JSON backups are not encrypted. Anyone with access to the file can read your financial records. Store the file securely and delete unnecessary copies. This is separate from the encrypted Google Drive backup below.
+            </Alert>
           </Box>
           <Stack direction={{ xs: "column", sm: "row" }} spacing={1.2}>
             <Button variant="contained" startIcon={exportingBackup ? <CircularProgress size={16} color="inherit" /> : <BackupRounded />} onClick={() => void exportFullBackup()} disabled={exportingBackup || importingBackup}>
