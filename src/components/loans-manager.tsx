@@ -13,6 +13,7 @@ import {
 } from "@mui/material";
 import { listLocalAccounts, listLocalLoans, listLocalLoanPayments, saveLocalLoan, updateLocalLoan, removeLocalLoan, saveLocalLoanPayment, removeLocalLoanPayment, isLoanCategory, type LoanCategory } from "@/database";
 import { SuccessToast } from "@/components/success-toast";
+import { calculateLoanDueDate, calculateLoanPaymentPreview, calculateLoanPaymentState, calculateMonthlyLoanEstimate, roundLoanMoney } from "@/domain/loan";
 
 type Status = "active" | "paid" | "paused";
 type InterestType = "flat_rate" | "reducing_balance";
@@ -50,71 +51,39 @@ function money(amount: number, currency: string) {
   try { return new Intl.NumberFormat("en-PH", { style: "currency", currency, maximumFractionDigits: 2 }).format(amount); }
   catch { return currency + " " + amount.toLocaleString("en-PH", { maximumFractionDigits: 2 }); }
 }
-function calculateDueDate(startDate: string, months: number) {
-  if (!startDate || !Number.isInteger(months) || months < 1) return "";
-  const [year, month, day] = startDate.split("-").map(Number);
-  const targetMonth = month - 1 + months;
-  const targetYear = year + Math.floor(targetMonth / 12);
-  const normalizedMonth = targetMonth % 12;
-  const lastDay = new Date(Date.UTC(targetYear, normalizedMonth + 1, 0)).getUTCDate();
-  return [targetYear, String(normalizedMonth + 1).padStart(2, "0"), String(Math.min(day, lastDay)).padStart(2, "0")].join("-");
-}
 function dateLabel(value: string) {
   const [y, m, d] = value.split("-").map(Number);
   return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString("en-PH", { year: "numeric", month: "short", day: "numeric", timeZone: "UTC" });
 }
-function roundMoney(value: number) { return Math.round((value + Number.EPSILON) * 100) / 100; }
-function monthsBetween(from: string, to: string) {
-  const start = Date.parse(`${from}T00:00:00.000Z`);
-  const end = Date.parse(`${to}T00:00:00.000Z`);
-  if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start) return 0;
-  const [startYear, startMonth, startDay] = from.split("-").map(Number);
-  const monthOffset = (offset: number) => {
-    const targetMonth = startMonth - 1 + offset;
-    const year = startYear + Math.floor(targetMonth / 12);
-    const month = targetMonth % 12;
-    const lastDay = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
-    return Date.UTC(year, month, Math.min(startDay, lastDay));
+function loanCalculationInput(loan: Loan) {
+  return {
+    principal: Number(loan.principal_amount),
+    monthlyInterestRate: Number(loan.monthly_interest_rate),
+    termMonths: Number(loan.term_months),
+    interestType: loan.interest_type,
+    startDate: loan.start_date,
+  } as const;
+}
+function paymentSnapshot(loan: Loan, payments: Payment[]) {
+  const state = calculateLoanPaymentState(
+    loanCalculationInput(loan),
+    payments.map(payment => ({
+      id: payment.id,
+      amount: Number(payment.amount),
+      paymentDate: payment.payment_date,
+      principalPaid: Number(payment.principal_paid),
+      interestPaid: Number(payment.interest_paid),
+      allocationMethod: payment.allocation_method,
+      createdAt: payment.created_at,
+    })),
+  );
+  return {
+    remainingPrincipal: state.outstandingPrincipal,
+    accruedInterest: state.accruedInterest,
+    flatInterestAccrued: state.flatInterestAccrued,
+    totalInterestPaid: state.totalInterestPaid,
+    lastPaymentDate: state.lastPaymentDate,
   };
-  const target = new Date(end);
-  let wholeMonths = (target.getUTCFullYear() - startYear) * 12
-    + (target.getUTCMonth() + 1 - startMonth);
-  let anchor = monthOffset(wholeMonths);
-  if (anchor > end) wholeMonths -= 1;
-  anchor = monthOffset(wholeMonths);
-  const nextAnchor = monthOffset(wholeMonths + 1);
-  return Math.max(0, wholeMonths + (end - anchor) / (nextAnchor - anchor));
-}
-function monthlyEstimate(principal: number, monthlyRatePercent: number, months: number, interestType: InterestType) {
-  if (!months) return 0;
-  const rate = monthlyRatePercent / 100;
-  if (interestType === "flat_rate") return roundMoney((principal + principal * rate * months) / months);
-  return rate === 0 ? principal / months : principal * rate / (1 - Math.pow(1 + rate, -months));
-}
-function paymentSnapshot(loan: Loan, loanPayments: Payment[]) {
-  let remainingPrincipal = Number(loan.principal_amount);
-  let accruedInterest = 0;
-  let flatInterestAccrued = 0;
-  let totalInterestPaid = 0;
-  let accrualDate = loan.start_date;
-  const originalPrincipal = Number(loan.principal_amount);
-  const monthlyRate = Number(loan.monthly_interest_rate) / 100;
-  const totalFlatInterest = roundMoney(originalPrincipal * monthlyRate * Number(loan.term_months));
-  const ordered = [...loanPayments].sort((a, b) => a.payment_date.localeCompare(b.payment_date) || a.created_at.localeCompare(b.created_at));
-  for (const payment of ordered) {
-    const elapsed = monthsBetween(accrualDate, payment.payment_date);
-    if (loan.interest_type === "flat_rate") {
-      flatInterestAccrued = roundMoney(Math.min(totalFlatInterest, flatInterestAccrued + originalPrincipal * monthlyRate * elapsed));
-      accruedInterest = roundMoney(Math.max(0, flatInterestAccrued - totalInterestPaid));
-    } else {
-      accruedInterest = roundMoney(accruedInterest + remainingPrincipal * monthlyRate * elapsed);
-    }
-    totalInterestPaid = roundMoney(totalInterestPaid + Number(payment.interest_paid));
-    accruedInterest = roundMoney(Math.max(0, accruedInterest - Number(payment.interest_paid)));
-    remainingPrincipal = roundMoney(Math.max(0, remainingPrincipal - Number(payment.principal_paid)));
-    accrualDate = payment.payment_date;
-  }
-  return { remainingPrincipal, accruedInterest, flatInterestAccrued, totalInterestPaid, lastPaymentDate: accrualDate };
 }
 
 function LoanDialog({ open, accounts, initial, saving, onClose, onSave }: {
@@ -133,10 +102,10 @@ function LoanDialog({ open, accounts, initial, saving, onClose, onSave }: {
     if (!Number.isFinite(rate) || rate < 0 || rate > 100) return setFormError("Enter a monthly interest rate between 0 and 100.");
     if (!Number.isInteger(months) || months < 1 || months > 600) return setFormError("Enter a loan term between 1 and 600 months.");
     if (!form.start_date) return setFormError("Choose a start date.");
-    onSave({ ...form, due_date: calculateDueDate(form.start_date, months), name: form.name.trim(), principal_amount: String(principal), monthly_interest_rate: String(rate), term_months: String(months) });
+    onSave({ ...form, due_date: calculateLoanDueDate(form.start_date, months), name: form.name.trim(), principal_amount: String(principal), monthly_interest_rate: String(rate), term_months: String(months) });
   }
   const currency = accounts.find(a => a.id === form.account_id)?.currency ?? "PHP";
-  const estimate = monthlyEstimate(Number(form.principal_amount) || 0, Number(form.monthly_interest_rate) || 0, Number(form.term_months) || 0, form.interest_type);
+  const estimate = calculateMonthlyLoanEstimate(Number(form.principal_amount) || 0, Number(form.monthly_interest_rate) || 0, Number(form.term_months) || 0, form.interest_type);
   const calculatedDueDate = calculateDueDate(form.start_date, Number(form.term_months));
   return <Dialog scroll="paper" open={open} onClose={saving ? undefined : onClose} fullWidth maxWidth="sm">
     <Box component="form" onSubmit={submit} sx={{ display: "flex", flexDirection: "column", flex: 1, minHeight: 0 }}>
@@ -186,22 +155,16 @@ function PaymentDialog({ open, loan, currency, remainingPrincipal, accruedIntere
     }
   }, [open, loan?.id, lastPaymentDate, hasPayments]);
   const amount = Number(form.amount) || 0;
-  const elapsedMonths = monthsBetween(lastPaymentDate, form.payment_date);
-  const monthlyRate = (Number(loan?.monthly_interest_rate) || 0) / 100;
-  const flatTotalInterest = roundMoney(Number(loan?.principal_amount ?? 0) * monthlyRate * Number(loan?.term_months ?? 0));
-  const accruedInterestDue = loan?.interest_type === "flat_rate"
-    ? roundMoney(Math.max(0, Math.min(flatTotalInterest, flatInterestAccrued + Number(loan?.principal_amount ?? 0) * monthlyRate * elapsedMonths) - totalInterestPaid))
-    : roundMoney(accruedInterest + remainingPrincipal * monthlyRate * elapsedMonths);
-  const principalPaid = roundMoney(Math.min(Math.max(0, amount - accruedInterestDue), remainingPrincipal));
-  const futureFlatInterest = loan?.interest_type === "flat_rate"
-    ? Math.max(0, flatTotalInterest - totalInterestPaid - accruedInterestDue)
-    : 0;
-  const futureInterestPaid = roundMoney(Math.min(Math.max(0, amount - accruedInterestDue - principalPaid), futureFlatInterest));
-  const interestPaid = roundMoney(Math.min(amount, accruedInterestDue) + futureInterestPaid);
-  const remainingAfterPayment = roundMoney(Math.max(0, remainingPrincipal - principalPaid));
-  const maxPayable = loan?.interest_type === "flat_rate"
-    ? remainingPrincipal + Math.max(0, flatTotalInterest - totalInterestPaid)
-    : remainingPrincipal + accruedInterestDue;
+  const previewDate = form.payment_date < lastPaymentDate ? lastPaymentDate : form.payment_date || lastPaymentDate;
+  const preview = loan
+    ? calculateLoanPaymentPreview(
+        loanCalculationInput(loan),
+        { outstandingPrincipal: remainingPrincipal, accruedInterest, flatInterestAccrued, totalInterestPaid, lastPaymentDate },
+        { amount: Math.max(0, amount), paymentDate: previewDate },
+      )
+    : { accruedInterestDue: 0, principalPaid: 0, interestPaid: 0, remainingPrincipal, maxPayable: 0, futureInterestPaid: 0 };
+  const { accruedInterestDue, principalPaid, interestPaid, maxPayable, futureInterestPaid } = preview;
+  const remainingAfterPayment = preview.remainingPrincipal;
   function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!form.payment_date) return setFormError("Choose the payment date.");
@@ -357,7 +320,7 @@ export function LoansManager() {
     const paid = loanPayments.reduce((sum, p) => sum + Number(p.amount), 0);
     const snapshot = paymentSnapshot(loan, loanPayments);
     const remaining = snapshot.remainingPrincipal;
-    const remainingInterest = loan.interest_type === "flat_rate" ? Math.max(0, roundMoney(Number(loan.principal_amount) * Number(loan.monthly_interest_rate) / 100 * Number(loan.term_months)) - interestPaid) : snapshot.accruedInterest;
+    const remainingInterest = loan.interest_type === "flat_rate" ? Math.max(0, roundLoanMoney(Number(loan.principal_amount) * Number(loan.monthly_interest_rate) / 100 * Number(loan.term_months)) - interestPaid) : snapshot.accruedInterest;
     return { loan, loanPayments, principalPaid, interestPaid, paid, remaining, remainingInterest, accruedInterest: snapshot.accruedInterest, flatInterestAccrued: snapshot.flatInterestAccrued, totalInterestPaid: snapshot.totalInterestPaid, lastPaymentDate: snapshot.lastPaymentDate, account: accountById.get(loan.account_id), progress: Math.min(100, principalPaid / Number(loan.principal_amount) * 100) };
   });
   const filtered = rows.filter(r => (accountFilter === "all" || r.loan.account_id === accountFilter) && (statusFilter === "all" || r.loan.status === statusFilter) && (!search || [r.loan.name, r.account?.name].join(" ").toLowerCase().includes(search.toLowerCase())));

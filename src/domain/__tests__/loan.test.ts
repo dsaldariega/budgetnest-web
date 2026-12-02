@@ -1,6 +1,6 @@
 import { strict as assert } from "node:assert";
 import test from "node:test";
-import { allocateLoanPayment, calculateLoanDueDate, calculateLoanPaymentState, loanIsPaid } from "../loan";
+import { allocateLoanPayment, calculateLoanDueDate, calculateLoanPaymentPreview, calculateLoanPaymentState, loanIsPaid } from "../loan";
 
 const loan = {
   principal: 10000,
@@ -35,4 +35,35 @@ test("loan becomes paid when principal and applicable interest are fully settled
   ]);
   assert.equal(state.outstandingPrincipal, 0);
   assert.equal(loanIsPaid(zeroInterestLoan, state), true);
+});
+
+test("loan payment preview matches the shared allocation calculation", () => {
+  const state = calculateLoanPaymentState(loan, []);
+  const preview = calculateLoanPaymentPreview(loan, state, {
+    amount: 750,
+    paymentDate: "2026-02-01",
+  });
+  const allocation = allocateLoanPayment(loan, state, {
+    amount: 750,
+    paymentDate: "2026-02-01",
+  });
+  assert.deepEqual(
+    { principalPaid: preview.principalPaid, interestPaid: preview.interestPaid },
+    allocation,
+  );
+  assert.equal(preview.accruedInterestDue, 500);
+  assert.equal(preview.remainingPrincipal, 9750);
+});
+
+test("flat-rate preview includes accrued and remaining fixed-term interest", () => {
+  const flatLoan = { ...loan, interestType: "flat_rate" as const };
+  const state = calculateLoanPaymentState(flatLoan, []);
+  const preview = calculateLoanPaymentPreview(flatLoan, state, {
+    amount: 1000,
+    paymentDate: "2026-02-01",
+  });
+  assert.equal(preview.accruedInterestDue, 500);
+  assert.equal(preview.principalPaid, 500);
+  assert.equal(preview.interestPaid, 500);
+  assert.equal(preview.maxPayable, 16000);
 });

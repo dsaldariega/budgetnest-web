@@ -1,7 +1,7 @@
 import nextVitals from "eslint-config-next/core-web-vitals";
 import nextTypescript from "eslint-config-next/typescript";
 
-const eslintConfig = [
+export default [
   ...nextVitals,
   ...nextTypescript,
   {
@@ -16,5 +16,3 @@ const eslintConfig = [
     }
   }
 ];
-
-export default eslintConfig;

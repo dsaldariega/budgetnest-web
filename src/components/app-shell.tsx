@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -113,8 +113,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
   const [dismissedIds, setDismissedIds] = useState<string[]>([]);
   const [notificationsLoading, setNotificationsLoading] = useState(false);
-  const [welcomeOpen, setWelcomeOpen] = useState(false);
-  const [welcomeSlide, setWelcomeSlide] = useState(0);
 
   useEffect(() => {
     const dismissed = window.sessionStorage.getItem("budgetnest-welcome-dismissed");
@@ -189,9 +187,19 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     useState<HTMLElement | null>(null);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [accountMenu, setAccountMenu] = useState<HTMLElement | null>(null);
+  const [welcomeOpen, setWelcomeOpen] = useState(false);
+  const [welcomeSlide, setWelcomeSlide] = useState(0);
 
   const accountFullName = "Guest";
   const accountFirstName = "Guest";
+
+  const pageTitle = useMemo(
+    () =>
+      navGroups
+        .flatMap((group) => group.items)
+        .find((item) => item.href === pathname)?.label ?? "BudgetNest",
+    [pathname],
+  );
 
   const sidebar = (
     <Box
@@ -1018,7 +1026,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <Typography variant="caption" color="text.secondary">
                 {visibleNotifications.length
                   ? `${visibleNotifications.length} active alert${visibleNotifications.length === 1 ? "" : "s"}`
-                  : "You&apos;re all caught up"}
+                  : "You're all caught up"}
               </Typography>
             </Box>
             {visibleNotifications.length > 0 && (
@@ -1066,7 +1074,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   You're all caught up!
                 </Typography>
                 <Typography variant="caption" color="text.secondary">
-                  We&apos;ll let you know when something needs your attention.
+                  We'll let you know when something needs your attention.
                 </Typography>
               </Box>
             ) : (
