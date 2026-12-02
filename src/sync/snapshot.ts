@@ -1,5 +1,5 @@
 import { getLocalDatabase } from "@/database/local-database";
-import type { BackupSnapshot } from "./crypto";
+import { validateSnapshot, type BackupSnapshot } from "./crypto";
 const NAMES=["accounts","categories","recurring_rules","transactions","budgets","goals","goal_contributions","loans","loanPayments","subscriptions","subscriptionPayments","activity","settings","guestState"] as const;
 export type SyncConflictPayload={collection:string;id:string;local:Record<string,unknown>;remote:Record<string,unknown>};
 export async function createLocalSnapshot():Promise<BackupSnapshot>{
@@ -7,7 +7,9 @@ export async function createLocalSnapshot():Promise<BackupSnapshot>{
  if(!setting){const now=new Date().toISOString();await db.settings.put({id:"syncDeviceId",key:"syncDeviceId",value:deviceId,createdAt:now,updatedAt:now});}
  const collections:BackupSnapshot["collections"]={};
  for(const name of NAMES){const rows=await db.table(name).toArray() as Array<Record<string,unknown>>;collections[name]=name==="settings"?rows.filter(row=>row.id!=="syncDeviceId"&&row.id!=="syncBaseline"):rows;}
- return {format:"budgetnest.snapshot",version:1,exportedAt:new Date().toISOString(),deviceId,collections};
+ const snapshot:BackupSnapshot={format:"budgetnest.snapshot",version:1,exportedAt:new Date().toISOString(),deviceId,collections};
+ validateSnapshot(snapshot);
+ return snapshot;
 }
 export async function getSyncBaseline():Promise<BackupSnapshot|undefined>{const row=await getLocalDatabase().settings.get("syncBaseline");return row?.value as BackupSnapshot|undefined;}
 export async function saveSyncBaseline(collections:BackupSnapshot["collections"]){const db=getLocalDatabase(),now=new Date().toISOString(),value:BackupSnapshot={format:"budgetnest.snapshot",version:1,exportedAt:now,deviceId:"baseline",collections};await db.settings.put({id:"syncBaseline",key:"syncBaseline",value,createdAt:now,updatedAt:now});}

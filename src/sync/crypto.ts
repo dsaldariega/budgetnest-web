@@ -254,5 +254,6 @@ export function mergeSnapshots(local:BackupSnapshot,remote:BackupSnapshot,baseli
   }
   merged[name]=rows;
  }
+ validateSnapshot({...local,exportedAt:new Date().toISOString(),collections:merged});
  return {merged,conflicts};
 }
