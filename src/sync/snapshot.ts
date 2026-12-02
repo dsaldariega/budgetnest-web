@@ -14,7 +14,7 @@ export async function saveSyncBaseline(collections:BackupSnapshot["collections"]
 export async function applyMergedSnapshot(collections:BackupSnapshot["collections"]){
  const db=getLocalDatabase();
  await db.transaction("rw",NAMES.map(name=>db.table(name)),async()=>{
-  for(const name of NAMES){const rows=collections[name]??[];if(rows.length)await db.table(name).bulkPut(rows);}
+  for(const name of NAMES){const rows=collections[name]??[];const normalized=name==="loans"?rows.map(row=>({...row,category:typeof row.category==="string"?row.category:"personal_cash"})):rows;if(normalized.length)await db.table(name).bulkPut(normalized);}
  });
 }
 export async function saveSyncConflicts(items:Array<{collection:string;id:string;local:Record<string,unknown>;remote:Record<string,unknown>}>){
