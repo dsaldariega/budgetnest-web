@@ -395,7 +395,7 @@ export function TransactionsManager() {
       if (signal.aborted) return;
       const [localAccounts, localTransactions] = await Promise.all([listLocalAccounts(), listLocalTransactions()]);
       setAccounts(localAccounts.map((a) => ({ ...a, created_at: a.createdAt })) as Account[]);
-      setTransactions(localTransactions.map((t) => ({ ...t, created_at: t.createdAt, user_id: "local" })) as Transaction[]);
+      setTransactions(localTransactions.filter((t) => !t.id.startsWith("goal-contribution-")).map((t) => ({ ...t, created_at: t.createdAt, user_id: "local" })) as Transaction[]);
     } catch (loadError) {
       if (!signal.aborted) setError(
         loadError instanceof Error

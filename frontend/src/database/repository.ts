@@ -209,6 +209,10 @@ export async function listLocalBudgets(includeDeleted = false) {
   return new LocalRepository(getLocalDatabase().budgets).list(includeDeleted);
 }
 export async function saveLocalBudget(input: BudgetInput) {
+  const db=getLocalDatabase(), account=await db.accounts.get(input.account_id);
+  if(!account || account.deletedAt || account.is_archived) throw new Error("Choose an active account.");
+  if(!input.name.trim() || !input.category.trim() || !Number.isFinite(input.amount) || input.amount<=0) throw new Error("Enter a valid budget name, category, and amount.");
+  if(input.start_date.length!==10 || (input.end_date && input.end_date<input.start_date) || (input.period==="custom" && !input.end_date)) throw new Error("Enter a valid budget date range.");
   const { id, ...rest } = input;
   const row = await new LocalRepository(getLocalDatabase().budgets).put({ id: id || newId(), ...rest });
   await recordLocalActivity("budget.created", "budget", row.id, { name: row.name });
@@ -224,10 +228,42 @@ export async function removeLocalBudget(id: string) {
   await new LocalRepository(getLocalDatabase().budgets).remove(id);
   if (row && !row.deletedAt) await recordLocalActivity("budget.deleted", "budget", id, { name: row.name });
 }
+
+export type GoalContributionInput = { goal_id: string; amount: number; contributed_at: string; note?: string | null };
+export async function listLocalGoalContributions(goalId?: string) {
+  const rows = await getLocalDatabase().goal_contributions.toArray();
+  return rows.filter(row => !row.deletedAt && (!goalId || row.goal_id === goalId)).sort((a,b) => b.contributed_at.localeCompare(a.contributed_at));
+}
+export async function saveLocalGoalContribution(input: GoalContributionInput) {
+  const db=getLocalDatabase();
+  if (!Number.isFinite(input.amount) || input.amount <= 0) throw new Error("Contribution must be greater than zero.");
+  if (input.contributed_at.length !== 10 || Number.isNaN(Date.parse(input.contributed_at+"T00:00:00Z"))) throw new Error("Enter a valid contribution date.");
+  const goal=await db.goals.get(input.goal_id); if(!goal || goal.deletedAt || goal.status!=="active") throw new Error("Choose an active savings goal.");
+  const account=await db.accounts.get(goal.account_id); if(!account || account.deletedAt || account.is_archived) throw new Error("The goal linked account is unavailable.");
+  const id=newId(), now=timestamp();
+  const contribution={id,goal_id:goal.id,amount:input.amount,contributed_at:input.contributed_at,note:input.note?.trim()||null,createdAt:now,updatedAt:now};
+  const transaction={id:"goal-contribution-"+id,account_id:goal.account_id,transaction_type:"expense" as const,amount:input.amount,category:"Savings",description:"Savings goal: "+goal.name,transaction_date:input.contributed_at,transfer_group_id:null,transfer_direction:null,createdAt:now,updatedAt:now};
+  await db.transaction("rw",db.goal_contributions,db.transactions,async()=>{await db.goal_contributions.add(contribution);await db.transactions.add(transaction);});
+  await recordLocalActivity("goal.contribution_recorded","goal",goal.id,{amount:input.amount,contribution_id:id}); return contribution;
+}
+export async function removeLocalGoalContribution(goalId:string,contributionId:string) {
+  const db=getLocalDatabase(),row=await db.goal_contributions.get(contributionId);
+  if(!row || row.deletedAt || row.goal_id!==goalId) throw new Error("Goal contribution was not found.");
+  const now=timestamp(), linkedId="goal-contribution-"+row.id;
+  await db.transaction("rw",db.goal_contributions,db.transactions,async()=>{
+    await db.goal_contributions.put({...row,updatedAt:now,deletedAt:now});
+    const linked=await db.transactions.get(linkedId); if(linked && !linked.deletedAt) await db.transactions.put({...linked,updatedAt:now,deletedAt:now});
+  });
+  await recordLocalActivity("goal.contribution_deleted","goal",goalId,{contribution_id:contributionId,amount:row.amount});
+}
+
 export async function listLocalGoals(includeDeleted = false) {
   return new LocalRepository(getLocalDatabase().goals).list(includeDeleted);
 }
 export async function saveLocalGoal(input: GoalInput) {
+  const db=getLocalDatabase(), account=await db.accounts.get(input.account_id);
+  if(!account || account.deletedAt || account.is_archived) throw new Error("Choose an active account.");
+  if(!input.name.trim() || !Number.isFinite(input.target_amount) || input.target_amount<=0 || !Number.isFinite(input.current_amount) || input.current_amount<0 || input.current_amount>input.target_amount) throw new Error("Enter valid savings goal amounts.");
   const { id, ...rest } = input;
   const row = await new LocalRepository(getLocalDatabase().goals).put({ id: id || newId(), ...rest });
   await recordLocalActivity("goal.created", "goal", row.id, { name: row.name });
@@ -239,7 +275,16 @@ export async function updateLocalGoal(id: string, patch: Partial<Omit<import("./
   return row;
 }
 export async function removeLocalGoal(id: string) {
-  const row = await getLocalDatabase().goals.get(id);
-  await new LocalRepository(getLocalDatabase().goals).remove(id);
-  if (row && !row.deletedAt) await recordLocalActivity("goal.deleted", "goal", id, { name: row.name });
+  const db=getLocalDatabase(), row=await db.goals.get(id);
+  if(!row || row.deletedAt) return;
+  const now=timestamp(), contributions=await db.goal_contributions.where("goal_id").equals(id).toArray();
+  await db.transaction("rw",db.goals,db.goal_contributions,db.transactions,async()=>{
+    await db.goals.put({...row,updatedAt:now,deletedAt:now});
+    for(const item of contributions){
+      if(!item.deletedAt) await db.goal_contributions.put({...item,updatedAt:now,deletedAt:now});
+      const linked=await db.transactions.get("goal-contribution-"+item.id);
+      if(linked && !linked.deletedAt) await db.transactions.put({...linked,updatedAt:now,deletedAt:now});
+    }
+  });
+  await recordLocalActivity("goal.deleted","goal",id,{name:row.name,contributions:contributions.length});
 }

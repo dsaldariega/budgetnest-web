@@ -10,9 +10,8 @@ import {
   DialogContent, DialogTitle, Divider, IconButton, LinearProgress, Menu,
   MenuItem, Paper, Stack, TextField, Tooltip, Typography,
 } from "@mui/material";
-import { apiRequest } from "@/lib/api";
-import { ensureLocalGoals } from "@/database/migration";
-import { listLocalAccounts, listLocalGoals, saveLocalGoal, updateLocalGoal, removeLocalGoal } from "@/database";
+
+import { listLocalAccounts, listLocalGoals, saveLocalGoal, updateLocalGoal, removeLocalGoal, listLocalGoalContributions, saveLocalGoalContribution, removeLocalGoalContribution } from "@/database";
 import { SuccessToast } from "@/components/success-toast";
 
 type GoalStatus = "active" | "completed" | "paused";
@@ -81,7 +80,7 @@ function GoalDialog({
               <MenuItem value="active">Active</MenuItem><MenuItem value="paused">Paused</MenuItem><MenuItem value="completed">Completed</MenuItem>
             </TextField>
             {formError && <Alert severity="error">{formError}</Alert>}
-            <Alert severity="info">The saved amount tracks progress toward this goal. Updating it does not create a transaction or change your account balance.</Alert>
+            <Alert severity="info">The amount already saved is a starting balance. New contributions are recorded separately and reduce the linked account balance.</Alert>
           </Stack>
         </DialogContent>
         <DialogActions sx={{ px: 3, pb: 2.5 }}>
@@ -96,6 +95,11 @@ function GoalDialog({
 export function GoalsManager() {
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [goals, setGoals] = useState<Goal[]>([]);
+  const [contributions, setContributions] = useState<Array<{ id: string; goal_id: string; amount: number; contributed_at: string; note: string | null }>>([]);
+  const [contributionTarget, setContributionTarget] = useState<Goal | null>(null);
+  const [contributionAmount, setContributionAmount] = useState("");
+  const [contributionDate, setContributionDate] = useState(new Date().toISOString().slice(0, 10));
+  const [contributionNote, setContributionNote] = useState("");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -118,19 +122,13 @@ export function GoalsManager() {
     const { signal } = controller;
     setLoading(true); setError("");
     try {
-      let migrationWarning = "";
-      if (process.env.NEXT_PUBLIC_API_URL) {
-        try {
-          await ensureLocalGoals(() => apiRequest<{ goals: Array<Record<string, unknown>> }>("/goals", { signal }));
-        } catch (cause) {
-          migrationWarning = cause instanceof Error ? "Existing cloud data could not be imported yet: " + cause.message : "Existing cloud data could not be imported yet.";
-        }
-      }
       if (signal.aborted) return;
-      const [localAccounts, localGoals] = await Promise.all([listLocalAccounts(), listLocalGoals()]);
+      const [localAccounts, localGoals, localContributions] = await Promise.all([
+        listLocalAccounts(), listLocalGoals(), listLocalGoalContributions(),
+      ]);
       setAccounts(localAccounts as Account[]);
       setGoals(localGoals.map(row => ({ ...row, created_at: row.createdAt })) as Goal[]);
-      setError(migrationWarning);
+      setContributions(localContributions);
     } catch (cause) {
       if (!signal.aborted) setError(cause instanceof Error ? cause.message : "Unable to load savings goals.");
     } finally { if (!signal.aborted) setLoading(false); }
@@ -161,6 +159,22 @@ export function GoalsManager() {
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Unable to save savings goal."); }
     finally { setSaving(false); }
   }
+  async function addContribution() {
+    if (!contributionTarget) return;
+    setSaving(true); setError("");
+    try {
+      await saveLocalGoalContribution({ goal_id: contributionTarget.id, amount: Number(contributionAmount), contributed_at: contributionDate, note: contributionNote });
+      setContributionTarget(null); setContributionAmount(""); setContributionNote("");
+      setNotice("Savings contribution recorded."); await loadData();
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "Unable to record contribution."); }
+    finally { setSaving(false); }
+  }
+  async function deleteContribution(goalId: string, contributionId: string) {
+    setSaving(true); setError("");
+    try { await removeLocalGoalContribution(goalId, contributionId); setNotice("Contribution removed."); await loadData(); }
+    catch (cause) { setError(cause instanceof Error ? cause.message : "Unable to remove contribution."); }
+    finally { setSaving(false); }
+  }
   async function deleteGoal() {
     if (!deleteTarget) return;
     setSaving(true); setError("");
@@ -185,13 +199,16 @@ export function GoalsManager() {
     (statusFilter === "all" || goal.status === statusFilter) &&
     (!search || [goal.name, accountById.get(goal.account_id)?.name].join(" ").toLowerCase().includes(search.toLowerCase()))
   );
+  const contributionsByGoal = new Map<string, typeof contributions>();
+  contributions.forEach(item => contributionsByGoal.set(item.goal_id, [...(contributionsByGoal.get(item.goal_id) ?? []), item]));
+  const currentTotal = (goal: Goal) => Number(goal.current_amount) + (contributionsByGoal.get(goal.id) ?? []).reduce((sum,item) => sum + Number(item.amount), 0);
   const activeGoals = goals.filter(g => g.status === "active");
   const completedGoals = goals.filter(g => g.status === "completed");
   const totalProgressByCurrency = new Map<string, { saved: number; target: number }>();
   activeGoals.forEach(g => {
     const currency = accountById.get(g.account_id)?.currency ?? "PHP";
     const values = totalProgressByCurrency.get(currency) ?? { saved: 0, target: 0 };
-    values.saved += Number(g.current_amount); values.target += Number(g.target_amount);
+    values.saved += currentTotal(g); values.target += Number(g.target_amount);
     totalProgressByCurrency.set(currency, values);
   });
   const progressLabels = Array.from(totalProgressByCurrency, ([currency, values]) => `${money(values.saved, currency)} / ${money(values.target, currency)}`).join(" · ") || "—";
@@ -227,7 +244,7 @@ export function GoalsManager() {
         <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", lg: "repeat(2,minmax(0,1fr))" }, gap: 2 }}>
           {filtered.map(goal => {
             const account = accountById.get(goal.account_id);
-            const target = Number(goal.target_amount); const current = Number(goal.current_amount);
+            const target = Number(goal.target_amount); const current = currentTotal(goal);
             const percent = Math.min(100, target > 0 ? current / target * 100 : 0);
             const remaining = Math.max(0, target - current);
             return <Paper key={goal.id} variant="outlined" sx={{ p: 2.4, borderRadius: 1.5, opacity: goal.status === "paused" ? 0.8 : 1 }}>
@@ -246,6 +263,17 @@ export function GoalsManager() {
                 <Typography variant="caption" color="text.secondary">{percent.toFixed(0)}% saved</Typography>
                 <Typography variant="body2" fontWeight={600} color="text.primary">{goal.status === "completed" ? "Target reached" : goal.status === "paused" ? "Paused" : `${money(remaining, account?.currency ?? "PHP")} to go`}</Typography>
               </Stack>
+              <Divider sx={{ my: 1.5 }} />
+              <Stack direction="row" justifyContent="space-between" alignItems="center">
+                <Typography variant="caption" color="text.secondary">{(contributionsByGoal.get(goal.id) ?? []).length} contribution(s)</Typography>
+                <Button size="small" variant="outlined" disabled={goal.status !== "active"} onClick={() => { setContributionTarget(goal); setContributionAmount(""); setContributionDate(new Date().toISOString().slice(0, 10)); setContributionNote(""); }}>Add contribution</Button>
+              </Stack>
+              {(contributionsByGoal.get(goal.id) ?? []).slice(0, 3).map(item => (
+                <Stack key={item.id} direction="row" justifyContent="space-between" alignItems="center" sx={{ mt: 0.8 }}>
+                  <Box><Typography variant="body2">{money(item.amount, account?.currency ?? "PHP")}</Typography><Typography variant="caption" color="text.secondary">{dateLabel(item.contributed_at)}{item.note ? " · " + item.note : ""}</Typography></Box>
+                  <Button size="small" color="error" onClick={() => void deleteContribution(goal.id, item.id)}>Remove</Button>
+                </Stack>
+              ))}
             </Paper>;
           })}
         </Box>
@@ -258,6 +286,16 @@ export function GoalsManager() {
         <Divider />
         <MenuItem sx={{ color: "error.main" }} onClick={() => { setDeleteTarget(menu?.goal ?? null); setMenu(null); }}><DeleteOutlineRounded fontSize="small" sx={{ mr: 1 }} /> Delete goal</MenuItem>
       </Menu>
+      <Dialog open={Boolean(contributionTarget)} onClose={() => !saving && setContributionTarget(null)} fullWidth maxWidth="xs">
+        <DialogTitle sx={{ fontWeight: 700 }}>Add savings contribution</DialogTitle>
+        <DialogContent><Stack spacing={2} sx={{ pt: 1 }}>
+          <Typography variant="body2" color="text.secondary">{contributionTarget?.name} · This records an expense against the linked account.</Typography>
+          <TextField label="Amount" type="number" value={contributionAmount} onChange={e => setContributionAmount(e.target.value)} inputProps={{ min: "0.01", step: "any" }} fullWidth required />
+          <TextField label="Contribution date" type="date" value={contributionDate} onChange={e => setContributionDate(e.target.value)} InputLabelProps={{ shrink: true }} fullWidth required />
+          <TextField label="Note (optional)" value={contributionNote} onChange={e => setContributionNote(e.target.value)} fullWidth multiline minRows={2} />
+        </Stack></DialogContent>
+        <DialogActions sx={{ px: 3, pb: 2.5 }}><Button color="inherit" onClick={() => setContributionTarget(null)} disabled={saving}>Cancel</Button><Button variant="contained" onClick={() => void addContribution()} disabled={saving || !contributionAmount || Number(contributionAmount) <= 0}>{saving ? <CircularProgress size={18} color="inherit" /> : "Record contribution"}</Button></DialogActions>
+      </Dialog>
       <GoalDialog open={dialogOpen} accounts={accounts.filter(a => !a.is_archived || a.id === editing?.account_id)} initial={form} saving={saving} onClose={() => setDialogOpen(false)} onSave={saveGoal} />
       <Dialog scroll="paper" open={Boolean(deleteTarget)} onClose={() => !saving && setDeleteTarget(null)} maxWidth="xs" fullWidth>
         <DialogTitle sx={{ fontWeight: 700 }}>Delete this savings goal?</DialogTitle>

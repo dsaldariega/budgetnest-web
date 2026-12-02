@@ -8,6 +8,9 @@ import {
 } from "../local-database";
 import {
   listLocalActivity,
+  listLocalGoalContributions,
+  saveLocalGoalContribution,
+  removeLocalGoalContribution,
   saveLocalBudget,
   saveLocalGoal,
   saveLocalLoan,
@@ -105,6 +108,7 @@ test("subscription payment advances and deleting the latest payment restores its
 });
 
 test("budget and goal repositories persist records and append activity", async () => {
+  await saveLocalAccount({ id: "account-1", name: "Primary", account_type: "cash", currency: "PHP", opening_balance: 10000, is_archived: false }, false);
   await saveLocalBudget({
     user_id: "local", account_id: "account-1", name: "Groceries", category: "Groceries",
     amount: 500, period: "monthly", start_date: "2026-01-01", end_date: null,
@@ -118,6 +122,25 @@ test("budget and goal repositories persist records and append activity", async (
   assert.ok(actions.includes("goal.created"));
 });
 
+
+
+test("goal contributions create linked expenses, update progress, and reverse atomically when removed", async () => {
+  const account = await saveLocalAccount({ name: "Savings wallet", account_type: "bank", currency: "PHP", opening_balance: 10000, is_archived: false }, false);
+  const goal = await saveLocalGoal({ user_id: "local", account_id: account.id, name: "Emergency fund", target_amount: 50000, current_amount: 2000, target_date: null, status: "active" });
+  const contribution = await saveLocalGoalContribution({ goal_id: goal.id, amount: 5000, contributed_at: "2026-12-02", note: "Monthly savings" });
+  const db = getLocalDatabase();
+  const linked = await db.transactions.get("goal-contribution-" + contribution.id);
+  assert.equal(linked?.transaction_type, "expense");
+  assert.equal(linked?.account_id, account.id);
+  assert.equal(linked?.amount, 5000);
+  assert.equal((await listLocalGoalContributions(goal.id)).length, 1);
+  assert.ok((await listLocalActivity()).some(item => item.action === "goal.contribution_recorded"));
+  await removeLocalGoalContribution(goal.id, contribution.id);
+  assert.equal((await listLocalGoalContributions(goal.id)).length, 0);
+  assert.ok((await db.goal_contributions.get(contribution.id))?.deletedAt);
+  assert.ok((await db.transactions.get("goal-contribution-" + contribution.id))?.deletedAt);
+  assert.ok((await listLocalActivity()).some(item => item.action === "goal.contribution_deleted"));
+});
 
 test("account deletion tombstones account-owned records and both sides of transfers", async () => {
   const account = await saveLocalAccount({
