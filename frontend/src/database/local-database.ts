@@ -86,8 +86,10 @@ export interface SyncConflict extends LocalRecord {
 export type LoanStatus = "active" | "paid" | "paused";
 export type LoanInterestType = "flat_rate" | "reducing_balance";
 export type LoanAllocationMethod = "manual" | "automatic";
+export type LoanCategory = "personal_cash" | "car_auto" | "housing_mortgage" | "other";
 export interface LoanRecord extends LocalRecord {
   user_id: string;
+  category?: LoanCategory;
   account_id: string;
   name: string;
   principal_amount: number;
@@ -214,6 +216,63 @@ class BudgetNestDatabase extends Dexie {
       guestState: "&id, updatedAt",
       syncChanges: "&id, &changeId, entityType, entityId, operation, syncedAt, updatedAt",
       syncConflicts: "&id, &conflictId, entityType, entityId, status, updatedAt",
+    });
+    this.version(6).stores({
+      accounts: "&id, updatedAt, deletedAt", categories: "&id, updatedAt, deletedAt, type, name",
+      recurring_rules: "&id, updatedAt, deletedAt, account_id, category_id, is_active, next_occurrence_date",
+      transactions: "&id, updatedAt, deletedAt, transaction_date, account_id, transfer_group_id",
+      budgets: "&id, updatedAt, deletedAt, account_id, category, period, start_date, end_date",
+      goals: "&id, updatedAt, deletedAt, account_id, status, target_date",
+      goal_contributions: "&id, updatedAt, deletedAt, goal_id, contributed_at",
+      loans: "&id, updatedAt, deletedAt, account_id, status, start_date, due_date",
+      loanPayments: "&id, updatedAt, deletedAt, loan_id, payment_date",
+      subscriptions: "&id, updatedAt, deletedAt, account_id, is_active, next_billing_date",
+      subscriptionPayments: "&id, updatedAt, deletedAt, subscription_id, billing_date, paid_date",
+      activity: "&id, updatedAt, entity_type, entity_id, created_at",
+      settings: "&id, &key, updatedAt", guestState: "&id, updatedAt",
+      syncChanges: "&id, &changeId, entityType, entityId, operation, syncedAt, updatedAt",
+      syncConflicts: "&id, &conflictId, entityType, entityId, status, updatedAt",
+    }).upgrade(async tx => {
+      const loansTable = tx.table("loans");
+      const paymentsTable = tx.table("loanPayments");
+      const transactionsTable = tx.table("transactions");
+      type LegacyLoan = { id: string; category?: string; deletedAt?: string; account_id: string; principal_amount: number; name: string; start_date: string; createdAt: string; updatedAt: string };
+      type LegacyPayment = { id: string; loan_id: string; amount: number; payment_date: string; deletedAt?: string; createdAt: string; updatedAt: string };
+      const loans = await loansTable.toArray() as LegacyLoan[];
+      const payments = await paymentsTable.toArray() as LegacyPayment[];
+      const transactions = await transactionsTable.toArray() as Array<{ id: string }>;
+      const existingIds = new Set(transactions.map(item => item.id));
+      const loanById = new Map(loans.map(loan => [loan.id, loan]));
+      for (const loan of loans) {
+        const category = loan.category || "personal_cash";
+        if (!loan.category) await loansTable.put({ ...loan, category });
+        if (loan.deletedAt || !["personal_cash", "other"].includes(category)) continue;
+        const id = "loan-" + loan.id;
+        if (existingIds.has(id)) continue;
+        await transactionsTable.put({
+          id, account_id: loan.account_id, transaction_type: "income",
+          amount: loan.principal_amount, category: "Loan proceeds",
+          description: loan.name, transaction_date: loan.start_date,
+          transfer_group_id: null, transfer_direction: null,
+          createdAt: loan.createdAt, updatedAt: loan.updatedAt,
+        });
+        existingIds.add(id);
+      }
+      for (const payment of payments) {
+        const loan = loanById.get(payment.loan_id);
+        if (!loan || loan.deletedAt || payment.deletedAt) continue;
+        const id = "loan-payment-" + payment.id;
+        if (existingIds.has(id)) continue;
+        await transactionsTable.put({
+          id, account_id: loan.account_id, transaction_type: "expense",
+          amount: payment.amount, category: "Loan payment",
+          description: "Loan payment: " + loan.name,
+          transaction_date: payment.payment_date,
+          transfer_group_id: null, transfer_direction: null,
+          createdAt: payment.createdAt, updatedAt: payment.updatedAt,
+        });
+        existingIds.add(id);
+      }
     });
   }
 }

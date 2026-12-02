@@ -11,15 +11,21 @@ import {
   MenuItem, Paper, Stack, Table, TableBody, TableCell, TableHead, TableRow,
   TextField, Tooltip, Typography,
 } from "@mui/material";
-import { apiRequest } from "@/lib/api";
-import { ensureLocalLoans, listLocalAccounts, listLocalLoans, listLocalLoanPayments, saveLocalLoan, updateLocalLoan, removeLocalLoan, saveLocalLoanPayment, removeLocalLoanPayment } from "@/database";
+import { listLocalAccounts, listLocalLoans, listLocalLoanPayments, saveLocalLoan, updateLocalLoan, removeLocalLoan, saveLocalLoanPayment, removeLocalLoanPayment } from "@/database";
 import { SuccessToast } from "@/components/success-toast";
 
 type Status = "active" | "paid" | "paused";
 type InterestType = "flat_rate" | "reducing_balance";
+type LoanCategory = "personal_cash" | "car_auto" | "housing_mortgage" | "other";
+const loanCategoryOptions: { value: LoanCategory; label: string; createsCashInflow: boolean }[] = [
+  { value: "personal_cash", label: "Personal / Cash", createsCashInflow: true },
+  { value: "car_auto", label: "Car / Auto", createsCashInflow: false },
+  { value: "housing_mortgage", label: "Housing / Mortgage", createsCashInflow: false },
+  { value: "other", label: "Other", createsCashInflow: true },
+];
 type Account = { id: string; name: string; currency: string; is_archived: boolean };
 type Loan = {
-  id: string; user_id: string; account_id: string; name: string;
+  id: string; user_id: string; account_id: string; category: LoanCategory; name: string;
   principal_amount: number; monthly_interest_rate: number; interest_type: InterestType; term_months: number;
   start_date: string; due_date: string | null; notes: string | null;
   status: Status; created_at: string;
@@ -30,7 +36,7 @@ type Payment = {
   notes: string | null; allocation_method: "manual" | "automatic"; created_at: string;
 };
 type LoanForm = {
-  account_id: string; name: string; principal_amount: string;
+  account_id: string; category: LoanCategory; name: string; principal_amount: string;
   monthly_interest_rate: string; interest_type: InterestType; term_months: string;
   start_date: string; due_date: string; notes: string; status: Status;
 };
@@ -39,7 +45,7 @@ const today = () => {
   const d = new Date();
   return [d.getFullYear(), String(d.getMonth() + 1).padStart(2, "0"), String(d.getDate()).padStart(2, "0")].join("-");
 };
-const emptyLoan = (): LoanForm => ({ account_id: "", name: "", principal_amount: "", monthly_interest_rate: "0", interest_type: "reducing_balance", term_months: "12", start_date: today(), due_date: "", notes: "", status: "active" });
+const emptyLoan = (): LoanForm => ({ account_id: "", category: "personal_cash", name: "", principal_amount: "", monthly_interest_rate: "0", interest_type: "reducing_balance", term_months: "12", start_date: today(), due_date: "", notes: "", status: "active" });
 const emptyPayment = (): PaymentForm => ({ amount: "", payment_date: today(), notes: "" });
 function money(amount: number, currency: string) {
   try { return new Intl.NumberFormat("en-PH", { style: "currency", currency, maximumFractionDigits: 2 }).format(amount); }
@@ -138,6 +144,7 @@ function LoanDialog({ open, accounts, initial, saving, onClose, onSave }: {
       <DialogTitle sx={{ fontWeight: 700 }}>{initial.name ? "Edit loan" : "Add a loan"}</DialogTitle>
       <DialogContent><Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>Record the original loan details. Repayments are recorded separately.</Typography>
         <Stack spacing={2}>
+          <TextField select label="Loan category" value={form.category} onChange={e => setForm(v => ({ ...v, category: e.target.value as LoanCategory }))} fullWidth>{loanCategoryOptions.map(option => <MenuItem key={option.value} value={option.value}>{option.label} · {option.createsCashInflow ? "adds principal to account" : "no cash inflow"}</MenuItem>)}</TextField>
           <TextField label="Loan name" placeholder="e.g. Personal loan, Car loan" value={form.name} onChange={e => setForm(v => ({ ...v, name: e.target.value }))} fullWidth required inputProps={{ maxLength: 100 }} />
           <TextField select label="Linked account" value={form.account_id} onChange={e => setForm(v => ({ ...v, account_id: e.target.value }))} fullWidth>{accounts.map(a => <MenuItem key={a.id} value={a.id}>{a.name} · {a.currency}</MenuItem>)}</TextField>
           <TextField label="Principal amount" type="number" value={form.principal_amount} onChange={e => setForm(v => ({ ...v, principal_amount: e.target.value }))} fullWidth required inputProps={{ min: "0.01", step: "any" }} />
@@ -260,9 +267,8 @@ export function LoansManager() {
     const { signal } = controller;
     setLoading(true); setError("");
     try {
-      await ensureLocalLoans(async () => apiRequest<{ accounts: Account[]; loans: Loan[]; payments: Payment[] }>("/loans", { signal }));
-      if (signal.aborted) return;
       const [localAccounts, localLoans, localPayments] = await Promise.all([listLocalAccounts(), listLocalLoans(), listLocalLoanPayments()]);
+      if (signal.aborted) return;
       setAccounts(localAccounts.map(a => ({ id:a.id, name:a.name, currency:a.currency, is_archived:a.is_archived })));
       setLoans(localLoans.map(l => ({ ...l, created_at:l.createdAt })) as Loan[]);
       setPayments(localPayments.map(p => ({ ...p, created_at:p.createdAt })) as Payment[]);
@@ -272,12 +278,14 @@ export function LoansManager() {
   }, []);
   useEffect(() => {
     void loadData();
-    return () => loadController.current?.abort();
+    const refresh = () => { void loadData(); };
+    window.addEventListener("budgetnest:data-changed", refresh);
+    return () => { loadController.current?.abort(); window.removeEventListener("budgetnest:data-changed", refresh); };
   }, [loadData]);
 
   function openCreate() { setEditing(null); setLoanForm({ ...emptyLoan(), account_id: accounts.find(a => !a.is_archived)?.id ?? "" }); setLoanDialog(true); }
   function openEdit(loan: Loan) {
-    setEditing(loan); setLoanForm({ account_id: loan.account_id, name: loan.name, principal_amount: String(loan.principal_amount), monthly_interest_rate: String(loan.monthly_interest_rate), interest_type: loan.interest_type ?? "reducing_balance", term_months: String(loan.term_months), start_date: loan.start_date, due_date: loan.due_date ?? "", notes: loan.notes ?? "", status: loan.status }); setMenu(null); setLoanDialog(true);
+    setEditing(loan); setLoanForm({ account_id: loan.account_id, category: loan.category ?? "personal_cash", name: loan.name, principal_amount: String(loan.principal_amount), monthly_interest_rate: String(loan.monthly_interest_rate), interest_type: loan.interest_type ?? "reducing_balance", term_months: String(loan.term_months), start_date: loan.start_date, due_date: loan.due_date ?? "", notes: loan.notes ?? "", status: loan.status }); setMenu(null); setLoanDialog(true);
   }
   async function saveLoan(value: LoanForm) {
     setSaving(true); setError(""); setNotice("");
@@ -286,7 +294,7 @@ export function LoansManager() {
       setError("Choose an active account."); setSaving(false); return;
     }
     const payload = {
-      account_id: value.account_id, name: value.name,
+      account_id: value.account_id, category: value.category, name: value.name,
       principal_amount: Number(value.principal_amount),
       monthly_interest_rate: Number(value.monthly_interest_rate), interest_type: value.interest_type,
       term_months: Number(value.term_months), start_date: value.start_date,
@@ -295,7 +303,7 @@ export function LoansManager() {
     try {
       if (editing) {
         const existingPayments=payments.filter(p=>p.loan_id===editing.id);
-        const termsChanged=Number(editing.principal_amount)!==payload.principal_amount||Number(editing.monthly_interest_rate)!==payload.monthly_interest_rate||Number(editing.term_months)!==payload.term_months||editing.start_date!==payload.start_date||(editing.interest_type??"reducing_balance")!==payload.interest_type;
+        const termsChanged=Number(editing.principal_amount)!==payload.principal_amount||Number(editing.monthly_interest_rate)!==payload.monthly_interest_rate||Number(editing.term_months)!==payload.term_months||editing.start_date!==payload.start_date||(editing.interest_type??"reducing_balance")!==payload.interest_type||editing.account_id!==payload.account_id||(editing.category??"personal_cash")!==payload.category;
         if(existingPayments.length>0&&termsChanged) throw new Error("Loan calculation details cannot be changed after repayments have been recorded. Keep the original terms or create a separate loan record.");
         await updateLocalLoan(editing.id,payload);
       } else await saveLocalLoan({...payload,user_id:"local"});
