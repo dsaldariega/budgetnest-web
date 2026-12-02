@@ -1025,7 +1025,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <Typography variant="caption" color="text.secondary">
                 {visibleNotifications.length
                   ? `${visibleNotifications.length} active alert${visibleNotifications.length === 1 ? "" : "s"}`
-                  : "You're all caught up"}
+                  : "You&apos;re all caught up"}
               </Typography>
             </Box>
             {visibleNotifications.length > 0 && (
@@ -1070,10 +1070,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   <NotificationsNoneOutlined color="action" />
                 </Box>
                 <Typography fontWeight={700} variant="body2">
-                  You're all caught up!
+                  You&apos;re all caught up!
                 </Typography>
                 <Typography variant="caption" color="text.secondary">
-                  We'll let you know when something needs your attention.
+                  We&apos;ll let you know when something needs your attention.
                 </Typography>
               </Box>
             ) : (

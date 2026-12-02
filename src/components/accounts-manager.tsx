@@ -710,7 +710,7 @@ export function AccountsManager() {
         <DialogTitle fontWeight={700}>Delete this account?</DialogTitle>
         <DialogContent>
           <Typography color="text.secondary" variant="body2">
-            You are about to permanently remove <strong>{deleteTarget?.name}</strong> from this browser's active data.
+            You are about to permanently remove <strong>{deleteTarget?.name}</strong> from this browser&apos;s active data.
             Its transactions (including both sides of transfers), budgets, savings goals and contributions,
             loans and payments, subscriptions and payments, and recurring rules will also be removed.
             This is a local-only action; deleted records are retained as tombstones for backup/sync integrity.
