@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { createContext, useContext, useEffect, useMemo, useSyncExternalStore } from "react";
 import {
   ThemeProvider as MuiThemeProvider,
   createTheme,
@@ -35,11 +35,21 @@ function subscribeThemePreference(callback: () => void) {
   return () => window.removeEventListener("budgetnest:theme-change", callback);
 }
 function getThemePreferenceSnapshot(): ThemePreference {
-  const cookie = document.cookie.split("; ").find(item => item.startsWith(`${THEME_COOKIE_KEY}=`));
-  const cookieValue = cookie?.slice(THEME_COOKIE_KEY.length + 1);
-  if (isThemePreference(cookieValue)) return cookieValue;
-  const legacy = window.localStorage.getItem(THEME_STORAGE_KEY);
-  return isThemePreference(legacy) ? legacy : "light";
+  try {
+    const cookie = document.cookie.split("; ").find(item => item.startsWith(`${THEME_COOKIE_KEY}=`));
+    const cookieValue = cookie?.slice(THEME_COOKIE_KEY.length + 1);
+    if (isThemePreference(cookieValue)) return cookieValue;
+    const legacy = window.localStorage.getItem(THEME_STORAGE_KEY);
+    return isThemePreference(legacy) ? legacy : "light";
+  } catch { return "light"; }
+}
+function subscribeSystemMode(callback: () => void) {
+  const media = window.matchMedia("(prefers-color-scheme: dark)");
+  media.addEventListener("change", callback);
+  return () => media.removeEventListener("change", callback);
+}
+function getSystemModeSnapshot(): ResolvedThemeMode {
+  return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
 }
 
 function persistTheme(preference: ThemePreference) {
@@ -60,27 +70,20 @@ export function ThemeProvider({
   initialPreference?: ThemePreference;
 }) {
   const preference = useSyncExternalStore(subscribeThemePreference, getThemePreferenceSnapshot, () => initialPreference);
-  const [systemMode, setSystemMode] = useState<ResolvedThemeMode>("light");
+  const systemMode = useSyncExternalStore(subscribeSystemMode, getSystemModeSnapshot, () => "light");
 
   useEffect(() => {
-    const cookieExists = document.cookie
-      .split("; ")
-      .some((item) => item.startsWith(`${THEME_COOKIE_KEY}=`));
-    if (!cookieExists) {
-      const legacyPreference = window.localStorage.getItem(THEME_STORAGE_KEY);
-      if (isThemePreference(legacyPreference)) {
-        persistTheme(legacyPreference);
-      } else {
-        persistTheme(initialPreference);
+    try {
+      const cookieExists = document.cookie
+        .split("; ")
+        .some((item) => item.startsWith(`${THEME_COOKIE_KEY}=`));
+      if (!cookieExists) {
+        const legacyPreference = window.localStorage.getItem(THEME_STORAGE_KEY);
+        persistTheme(isThemePreference(legacyPreference) ? legacyPreference : initialPreference);
       }
+    } catch {
+      // The in-memory theme remains usable when browser storage is unavailable.
     }
-
-    const media = window.matchMedia("(prefers-color-scheme: dark)");
-    const updateSystemMode = () =>
-      setSystemMode(media.matches ? "dark" : "light");
-    updateSystemMode();
-    media.addEventListener("change", updateSystemMode);
-    return () => media.removeEventListener("change", updateSystemMode);
   }, [initialPreference]);
 
   const mode: ResolvedThemeMode =

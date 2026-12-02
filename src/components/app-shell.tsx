@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -65,7 +65,8 @@ function subscribeWelcomeDismissal(callback: () => void) {
   return () => window.removeEventListener(WELCOME_DISMISSED_EVENT, callback);
 }
 function getWelcomeOpenSnapshot() {
-  return window.sessionStorage.getItem("budgetnest-welcome-dismissed") !== "1";
+  try { return window.sessionStorage.getItem("budgetnest-welcome-dismissed") !== "1"; }
+  catch { return false; }
 }
 
 const navGroups = [
@@ -124,7 +125,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [notificationsLoading, setNotificationsLoading] = useState(false);
   const welcomeOpen = useSyncExternalStore(subscribeWelcomeDismissal, getWelcomeOpenSnapshot, () => false);
   const dismissWelcome = () => {
-    window.sessionStorage.setItem("budgetnest-welcome-dismissed", "1");
+    try { window.sessionStorage.setItem("budgetnest-welcome-dismissed", "1"); } catch { /* Session storage may be unavailable. */ }
     window.dispatchEvent(new Event(WELCOME_DISMISSED_EVENT));
   };
 
