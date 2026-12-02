@@ -147,10 +147,11 @@ export function SubscriptionsManager() {
     const controller = new AbortController();
     loadController.current = controller;
     const { signal } = controller;
-    setLoading(true); setError("");
     try {
       if (signal.aborted) return;
       const [localAccounts, localSubscriptions, localPayments] = await Promise.all([listLocalAccounts(), listLocalSubscriptions(), listLocalSubscriptionPayments()]);
+      if (signal.aborted) return;
+      setError("");
       setAccounts(localAccounts.map(a => ({id:a.id,name:a.name,currency:a.currency,is_archived:a.is_archived})));
       setSubscriptions(localSubscriptions.map(s => ({...s,created_at:s.createdAt})) as Subscription[]);
       setPayments(localPayments.map(p => ({...p,created_at:p.createdAt})) as Payment[]);

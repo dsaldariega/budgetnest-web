@@ -227,10 +227,10 @@ export function LoansManager() {
     const controller = new AbortController();
     loadController.current = controller;
     const { signal } = controller;
-    setLoading(true); setError("");
     try {
       const [localAccounts, localLoans, localPayments] = await Promise.all([listLocalAccounts(), listLocalLoans(), listLocalLoanPayments()]);
       if (signal.aborted) return;
+      setError("");
       setAccounts(localAccounts.map(a => ({ id:a.id, name:a.name, currency:a.currency, is_archived:a.is_archived })));
       setLoans(localLoans.map(l => ({ ...l, category: isLoanCategory(l.category) ? l.category : "personal_cash", created_at: l.createdAt })));
       setPayments(localPayments.map(({ createdAt, ...payment }) => ({ ...payment, created_at: createdAt })));

@@ -70,13 +70,12 @@ export function ReportsManager() {
   const [error, setError] = useState("");
 
   const load = useCallback(async () => {
-    setLoading(true);
-    setError("");
     try {
       const [accounts, transactions] = await Promise.all([
         listLocalAccounts(),
         listLocalTransactions(),
       ]);
+      setError("");
       setReport(buildFinancialReport(accounts, transactions, period, new Date()));
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Unable to load financial reports.");

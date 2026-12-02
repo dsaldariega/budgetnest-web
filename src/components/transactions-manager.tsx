@@ -389,11 +389,11 @@ export function TransactionsManager() {
     const controller = new AbortController();
     loadController.current = controller;
     const { signal } = controller;
-    setLoading(true);
-    setError("");
     try {
       if (signal.aborted) return;
       const [localAccounts, localTransactions] = await Promise.all([listLocalAccounts(), listLocalTransactions()]);
+      if (signal.aborted) return;
+      setError("");
       setAccounts(localAccounts.map((a) => ({ ...a, created_at: a.createdAt })) as Account[]);
       setTransactions(localTransactions.filter((t) => !t.id.startsWith("loan-") && !t.id.startsWith("loan-payment-") && !t.id.startsWith("subscription-payment-") && !t.id.startsWith("goal-contribution-") && !t.id.startsWith("recurring-")).map((t) => ({ ...t, created_at: t.createdAt, user_id: "local" })) as Transaction[]);
     } catch (loadError) {

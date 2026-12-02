@@ -121,12 +121,12 @@ export function GoalsManager() {
     const controller = new AbortController();
     loadController.current = controller;
     const { signal } = controller;
-    setLoading(true); setError("");
     try {
       if (signal.aborted) return;
       const [localAccounts, localGoals, localContributions] = await Promise.all([
         listLocalAccounts(), listLocalGoals(), listLocalGoalContributions(),
       ]);
+      setError("");
       setAccounts(localAccounts as Account[]);
       setGoals(localGoals.map(row => ({ ...row, created_at: row.createdAt })) as Goal[]);
       setContributions(localContributions);
