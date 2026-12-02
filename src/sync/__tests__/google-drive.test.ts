@@ -11,3 +11,17 @@ test("multipart Drive payload uses real CRLF separators", () => {
  assert.ok(body.endsWith(`--${boundary}--`));
  assert.equal(body.includes("\\\\r\\\\n"), false);
 });
+
+ 
+test("portable Drive backup has a separate filename from encrypted Web backups", async () => {
+ const { PORTABLE_BACKUP_FILENAME } = await import("../google-drive");
+ assert.equal(PORTABLE_BACKUP_FILENAME,"budgetnest-portable-v1.json");
+ assert.notEqual(PORTABLE_BACKUP_FILENAME,"budgetnest-encrypted-backup-v1.json");
+});
+test("portable Drive multipart payload preserves canonical snapshot JSON", async () => {
+ const boundary="portable_test";
+ const body=buildMultipartBody(boundary,{name:"budgetnest-portable-v1.json",parents:["appDataFolder"]},{format:"budgetnest.sync-snapshot",protocolVersion:1});
+ assert.ok(body.startsWith("--"+boundary+"\r\n"));
+ assert.ok(body.includes('"format":"budgetnest.sync-snapshot"'));
+ assert.ok(body.endsWith("--"+boundary+"--"));
+});

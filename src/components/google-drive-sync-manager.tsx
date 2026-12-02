@@ -5,6 +5,7 @@ import {CloudSyncRounded,KeyRounded} from "@mui/icons-material";
 import {createLocalSnapshot,applyMergedSnapshot,saveSyncConflicts,getSyncBaseline,saveSyncBaseline,listPendingSyncConflicts,resolveSyncConflict} from "@/sync/snapshot";
 import {createEncryptedBackup,decryptBackup,encryptSnapshotWithKey,unlockWithPassphrase,unlockWithRecoveryKey,assertEnvelope,mergeSnapshots,type EncryptedBackupEnvelope} from "@/sync/crypto";
 import {downloadBudgetNestBackup,findBudgetNestBackup,uploadBudgetNestBackup} from "@/sync/google-drive";
+import { PortableGoogleDriveBackup } from "@/components/portable-google-drive-backup";
 declare global{interface Window{google?:{accounts:{oauth2:{initTokenClient(o:{client_id:string;scope:string;callback:(r:{access_token?:string;error?:string})=>void}):{requestAccessToken(o?:{prompt?:string}):void}}}}}}
 const CLIENT_ID=process.env.NEXT_PUBLIC_GOOGLE_DRIVE_CLIENT_ID??"";
 function saveRecoveryKey(value:string){const url=URL.createObjectURL(new Blob([value+"\n"],{type:"text/plain;charset=utf-8"})),a=document.createElement("a");a.href=url;a.download="budgetnest-recovery-key.txt";a.click();URL.revokeObjectURL(url);}
@@ -64,5 +65,6 @@ useEffect(()=>{if(!token||(!pass&&!recovery))return;const run=()=>{if(document.v
   <Typography variant="body2" color="text.secondary">{status}</Typography>
   {conflicts>0&&<Paper variant="outlined" sx={{p:2,borderRadius:1.5}}><Stack spacing={1.5}><Typography fontWeight={700}>Sync conflicts</Typography><Typography variant="body2" color="text.secondary">These records changed on both sides. Choose which version should remain on this device.</Typography>{pending.map(item=><Stack key={item.id} spacing={1}><Typography variant="subtitle2">{item.entityType+" · "+item.entityId}</Typography><Typography variant="caption" color="text.secondary">Local: {JSON.stringify(item.localPayload).slice(0,180)}</Typography><Typography variant="caption" color="text.secondary">Drive: {JSON.stringify(item.remotePayload).slice(0,180)}</Typography><Stack direction="row" spacing={1}><Button size="small" onClick={()=>void resolve(item.conflictId,"keep-local")}>Keep local</Button><Button size="small" onClick={()=>void resolve(item.conflictId,"keep-remote")}>Keep Drive</Button></Stack></Stack>)}</Stack></Paper>}
   <Typography variant="caption" color="text.secondary">Sync checks run every 2 minutes while this page is open, visible, and online. Restore is allowed only when the local workspace is empty. Google authorization and the unlock secret must be renewed after reload or expiry.</Typography>
+  {token && <PortableGoogleDriveBackup token={token} />}
  </Stack></Paper>;
 }

@@ -273,7 +273,7 @@ export function LocalSettingsManager() {
               Export all supported BudgetNest financial collections into one versioned JSON snapshot. This includes accounts, transactions, budgets, goals and contributions, recurring rules, subscriptions and payments, loans and repayments, activity history, and app preferences. It does not include login credentials or Google authorization tokens.
             </Typography>
             <Alert severity="warning">
-              Portable JSON backups are not encrypted. Anyone with access to the file can read your financial records. Store the file securely and delete unnecessary copies. This is separate from the encrypted Google Drive backup below.
+              Portable JSON backups, including the portable Google Drive backup, are not encrypted. Anyone with access to a backup file can read your financial records. Store backups securely and delete unnecessary copies. The existing encrypted Web Drive sync backup remains a separate option.
             </Alert>
           </Box>
           <Stack direction={{ xs: "column", sm: "row" }} spacing={1.2}>
@@ -291,7 +291,7 @@ export function LocalSettingsManager() {
         </Stack>
       </Paper>
       <GoogleDriveSyncManager />
-      <Alert severity="info">BudgetNest stores financial data locally in this browser. Drive receives encrypted backups only; it is not a live financial database.</Alert>
+      <Alert severity="info">BudgetNest stores financial data locally in this browser. Drive can store either the existing encrypted Web sync backup or an unencrypted portable JSON backup. Drive is storage, not a live financial database.</Alert>
     </Stack>
   );
 }

@@ -82,3 +82,26 @@ export async function uploadBudgetNestBackup(
   if (!r.ok) await fail(r);
   return r.json() as Promise<DriveFile>;
 }
+
+ 
+/** Shared, unencrypted cross-platform backup stored separately from the legacy encrypted Web backup. */
+export const PORTABLE_BACKUP_FILENAME = "budgetnest-portable-v1.json";
+
+export async function findPortableBudgetNestBackup(token: string): Promise<DriveFile | null> {
+ const q=encodeURIComponent(`name = '${PORTABLE_BACKUP_FILENAME}' and 'appDataFolder' in parents and trashed = false`);
+ const r=await fetch(`${API}/files?spaces=appDataFolder&fields=files(id,name,modifiedTime,version)&pageSize=10&q=${q}`,{headers:{Authorization:`Bearer ${token}`}});
+ if(!r.ok)await fail(r);const d=await r.json() as {files?:DriveFile[]};return d.files?.[0]??null;
+}
+export async function downloadPortableBudgetNestBackup(token:string,id:string):Promise<unknown>{
+ const r=await fetch(`${API}/files/${encodeURIComponent(id)}?alt=media`,{headers:{Authorization:`Bearer ${token}`}});
+ if(!r.ok)await fail(r);return r.json() as Promise<unknown>;
+}
+export async function uploadPortableBudgetNestBackup(token:string,snapshot:unknown){
+ const existing=await findPortableBudgetNestBackup(token),boundary="budgetnest_portable_"+crypto.randomUUID();
+ const metadata=existing?{name:PORTABLE_BACKUP_FILENAME}:{name:PORTABLE_BACKUP_FILENAME,parents:["appDataFolder"]};
+ const body=buildMultipartBody(boundary,metadata,snapshot);
+ const url=existing?`${UPLOAD}/${encodeURIComponent(existing.id)}?uploadType=multipart&fields=id,name,modifiedTime,version`:`${UPLOAD}?uploadType=multipart&fields=id,name,modifiedTime,version`;
+ const headers:Record<string,string>={Authorization:`Bearer ${token}`,"Content-Type":`multipart/related; boundary=${boundary}`};
+ if(existing){const check=await fetch(`${API}/files/${encodeURIComponent(existing.id)}?fields=id,name,version`,{headers:{Authorization:`Bearer ${token}`}});if(!check.ok)await fail(check);const etag=check.headers.get("etag");if(!etag)throw new Error("Google Drive did not provide a version validator; refusing to overwrite a potentially newer portable backup.");headers["If-Match"]=etag;}
+ const r=await fetch(url,{method:existing?"PATCH":"POST",headers,body});if(!r.ok)await fail(r);return r.json() as Promise<DriveFile>;
+}
