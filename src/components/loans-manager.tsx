@@ -106,7 +106,7 @@ function LoanDialog({ open, accounts, initial, saving, onClose, onSave }: {
   }
   const currency = accounts.find(a => a.id === form.account_id)?.currency ?? "PHP";
   const estimate = calculateMonthlyLoanEstimate(Number(form.principal_amount) || 0, Number(form.monthly_interest_rate) || 0, Number(form.term_months) || 0, form.interest_type);
-  const calculatedDueDate = calculateDueDate(form.start_date, Number(form.term_months));
+  const calculatedDueDate = calculateLoanDueDate(form.start_date, Number(form.term_months));
   return <Dialog scroll="paper" open={open} onClose={saving ? undefined : onClose} fullWidth maxWidth="sm">
     <Box component="form" onSubmit={submit} sx={{ display: "flex", flexDirection: "column", flex: 1, minHeight: 0 }}>
       <DialogTitle sx={{ fontWeight: 700 }}>{initial.name ? "Edit loan" : "Add a loan"}</DialogTitle>
@@ -147,13 +147,13 @@ function PaymentDialog({ open, loan, currency, remainingPrincipal, accruedIntere
   const [formError, setFormError] = useState("");
   useEffect(() => {
     if (open) {
-      const firstDueDate = loan ? calculateDueDate(loan.start_date, 1) : today();
-      const nextDueDate = hasPayments ? calculateDueDate(lastPaymentDate, 1) : firstDueDate;
+      const firstDueDate = loan ? calculateLoanDueDate(loan.start_date, 1) : today();
+      const nextDueDate = hasPayments ? calculateLoanDueDate(lastPaymentDate, 1) : firstDueDate;
       const defaultDate = nextDueDate > today() ? nextDueDate : today();
       setForm({ ...emptyPayment(), payment_date: defaultDate });
       setFormError("");
     }
-  }, [open, loan?.id, lastPaymentDate, hasPayments]);
+  }, [open, loan?.id, loan?.start_date, lastPaymentDate, hasPayments]);
   const amount = Number(form.amount) || 0;
   const previewDate = form.payment_date < lastPaymentDate ? lastPaymentDate : form.payment_date || lastPaymentDate;
   const preview = loan
@@ -260,7 +260,7 @@ export function LoansManager() {
       principal_amount: Number(value.principal_amount),
       monthly_interest_rate: Number(value.monthly_interest_rate), interest_type: value.interest_type,
       term_months: Number(value.term_months), start_date: value.start_date,
-      due_date: calculateDueDate(value.start_date, Number(value.term_months)), notes: value.notes.trim() || null, status: value.status,
+      due_date: calculateLoanDueDate(value.start_date, Number(value.term_months)), notes: value.notes.trim() || null, status: value.status,
     };
     try {
       if (editing) {
