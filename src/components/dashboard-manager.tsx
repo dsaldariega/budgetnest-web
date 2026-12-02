@@ -556,7 +556,7 @@ export function DashboardManager() {
       };
     });
   }, [now, transactions, selectedCurrency, accountMap]);
-  const categoryRows = useMemo(() => {
+  const categoryRows = (() => {
     const totals = new Map<
       string,
       { name: string; amount: number; currency: string }
@@ -574,7 +574,7 @@ export function DashboardManager() {
     return Array.from(totals.values())
       .sort((a, b) => b.amount - a.amount)
       .slice(0, 5);
-  }, [periodTransactions, accountMap]);
+  })();
   const categoryTotalsByCurrency = new Map<string, number>();
   categoryRows.forEach((row) =>
     categoryTotalsByCurrency.set(
