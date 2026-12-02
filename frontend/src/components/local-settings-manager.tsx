@@ -194,7 +194,7 @@ export function LocalSettingsManager() {
 
   return (
     <Stack spacing={3}>
-      <Box>
+      <Box className="budgetnest-page-header">
         <Typography variant="h4" fontWeight={700} letterSpacing={-0.8}>Settings</Typography>
         <Typography color="text.secondary" sx={{ mt: 0.7 }}>Manage preferences and data stored on this device.</Typography>
       </Box>

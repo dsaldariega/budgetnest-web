@@ -10,7 +10,7 @@
     "test:domain": "node --import tsx --test src/domain/__tests__/*.test.ts",
     "test:local": "node --import tsx --test src/domain/__tests__/*.test.ts src/database/__tests__/*.test.ts src/sync/__tests__/*.test.ts",
     "test:sync": "node --import tsx --test src/sync/__tests__/*.test.ts",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "node -e \"require(\u0027fs\u0027).rmSync(\u0027.next\u0027,{recursive:true,force:true})\" && next typegen && tsc --noEmit"
   },
   "dependencies": {
     "@emotion/react": "^11.14.0",

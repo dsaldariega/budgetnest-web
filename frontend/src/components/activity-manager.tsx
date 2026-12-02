@@ -163,7 +163,7 @@ export function ActivityManager() {
         justifyContent="space-between"
         alignItems={{ xs: "stretch", sm: "center" }}
         spacing={2}
-      >
+       className="budgetnest-page-header">
         <Box>
           <Typography variant="h4" fontWeight={700} letterSpacing={-0.8}>
             Activity Log

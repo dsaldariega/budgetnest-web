@@ -593,7 +593,7 @@ export function TransactionsManager() {
         alignItems={{ xs: "stretch", sm: "center" }}
         justifyContent="space-between"
         spacing={2}
-      >
+       className="budgetnest-page-header">
         <Box>
           <Typography variant="h4" fontWeight={700} letterSpacing={-0.8}>
             Transactions

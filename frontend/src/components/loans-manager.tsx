@@ -270,7 +270,7 @@ export function LoansManager() {
       const [localAccounts, localLoans, localPayments] = await Promise.all([listLocalAccounts(), listLocalLoans(), listLocalLoanPayments()]);
       if (signal.aborted) return;
       setAccounts(localAccounts.map(a => ({ id:a.id, name:a.name, currency:a.currency, is_archived:a.is_archived })));
-      setLoans(localLoans.map(l => ({ ...l, created_at:l.createdAt })) as Loan[]);
+      setLoans(localLoans.map(l => ({ ...l, category: l.category ?? "personal_cash", created_at:l.createdAt })));
       setPayments(localPayments.map(p => ({ ...p, created_at:p.createdAt })) as Payment[]);
     } catch (cause) {
       if (!signal.aborted) setError(cause instanceof Error ? cause.message : "Unable to load loans.");
@@ -369,7 +369,7 @@ export function LoansManager() {
   const interestLabel = Array.from(sumByCurrency, ([c, v]) => money(v.interest, c)).join(" · ") || "—";
 
   return <Stack spacing={3}>
-    <Stack direction={{ xs: "column", sm: "row" }} alignItems={{ xs: "stretch", sm: "center" }} justifyContent="space-between" spacing={2}>
+    <Stack direction={{ xs: "column", sm: "row" }} alignItems={{ xs: "stretch", sm: "center" }} justifyContent="space-between" spacing={2} className="budgetnest-page-header">
       <Box><Typography variant="h4" fontWeight={700} letterSpacing={-0.8}>Loans</Typography><Typography color="text.secondary" sx={{ mt: 0.7 }}>Keep track of borrowed money, repayments, and what remains.</Typography></Box>
       <Button variant="contained" startIcon={<AddRounded />} onClick={openCreate} disabled={!accounts.some(a => !a.is_archived)}>Add loan</Button>
     </Stack>

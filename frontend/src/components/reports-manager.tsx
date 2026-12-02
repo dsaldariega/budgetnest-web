@@ -103,7 +103,7 @@ export function ReportsManager() {
 
   return (
     <Stack spacing={3} className="reports-page">
-      <Stack direction={{ xs: "column", sm: "row" }} alignItems={{ xs: "stretch", sm: "center" }} justifyContent="space-between" spacing={2}>
+      <Stack direction={{ xs: "column", sm: "row" }} alignItems={{ xs: "stretch", sm: "center" }} justifyContent="space-between" spacing={2} className="budgetnest-page-header">
         <Box>
           <Typography color="primary.main" fontSize={10.5} fontWeight={800} letterSpacing={1.4}>
             FINANCIAL INSIGHTS

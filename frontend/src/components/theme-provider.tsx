@@ -210,6 +210,7 @@ export function ThemeProvider({
             },
           },
         },
+        MuiCardContent: { styleOverrides: { root: { padding: 20, "&:last-child": { paddingBottom: 20 }, "@media (max-width:600px)": { padding: 16, "&:last-child": { paddingBottom: 16 } } } } },
         MuiCard: {
           styleOverrides: {
             root: {
@@ -228,7 +229,8 @@ export function ThemeProvider({
         MuiPaper: {
           styleOverrides: {
             root: { backgroundImage: "none" },
-            rounded: { borderRadius: 12 },
+            rounded: { borderRadius: 14 },
+            outlined: { borderColor: dark ? "rgba(255,255,255,0.10)" : "rgba(15,23,42,0.08)" },
           },
         },
         MuiAppBar: {
