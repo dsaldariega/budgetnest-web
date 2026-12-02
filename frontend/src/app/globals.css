@@ -61,3 +61,26 @@ a { color: inherit; text-decoration: none; }
 @media (max-width: 380px) {
   .MuiToggleButtonGroup-root .MuiToggleButton-root { padding-left: 6px; padding-right: 6px; }
 }
+
+
+/* Shared BudgetNest page layout tokens and headings. */
+:root {
+  --bn-page-gutter: clamp(16px, 2.4vw, 32px);
+  --bn-content-max: 1440px;
+  --bn-section-gap: 24px;
+  --bn-surface-radius: 14px;
+  --bn-control-radius: 10px;
+}
+.budgetnest-page-header { min-width: 0; gap: 16px; }
+.budgetnest-page-header .MuiTypography-h4 {
+  font-size: clamp(1.25rem, 1.7vw, 1.5rem) !important;
+  line-height: 1.3 !important;
+  font-weight: 700 !important;
+  letter-spacing: -0.025em !important;
+}
+.budgetnest-page-header .MuiTypography-body1,
+.budgetnest-page-header .MuiTypography-body2 { max-width: 680px; color: var(--mui-palette-text-secondary); }
+@media (max-width: 600px) {
+  .budgetnest-page-header { align-items: stretch; }
+  .budgetnest-page-header > .MuiButton-root { width: 100%; }
+}

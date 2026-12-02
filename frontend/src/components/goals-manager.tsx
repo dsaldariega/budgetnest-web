@@ -215,7 +215,7 @@ export function GoalsManager() {
 
   return (
     <Stack spacing={3}>
-      <Stack direction={{ xs: "column", sm: "row" }} alignItems={{ xs: "stretch", sm: "center" }} justifyContent="space-between" spacing={2}>
+      <Stack direction={{ xs: "column", sm: "row" }} alignItems={{ xs: "stretch", sm: "center" }} justifyContent="space-between" spacing={2} className="budgetnest-page-header">
         <Box><Typography variant="h4" fontWeight={700} letterSpacing={-0.8}>Savings goals</Typography><Typography color="text.secondary" sx={{ mt: 0.7 }}>Turn the things you’re saving for into clear, trackable milestones.</Typography></Box>
         <Button variant="contained" startIcon={<AddRounded />} onClick={openCreate} disabled={!accounts.some(a => !a.is_archived)}>Create goal</Button>
       </Stack>

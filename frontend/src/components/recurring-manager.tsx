@@ -142,7 +142,7 @@ export function RecurringManager() {
 
   return (
     <Stack spacing={3}>
-      <Stack direction={{ xs: "column", sm: "row" }} alignItems={{ xs: "stretch", sm: "center" }} justifyContent="space-between" spacing={2}>
+      <Stack direction={{ xs: "column", sm: "row" }} alignItems={{ xs: "stretch", sm: "center" }} justifyContent="space-between" spacing={2} className="budgetnest-page-header">
         <Box>
           <Typography variant="h4" fontWeight={750}>Recurring</Typography>
           <Typography color="text.secondary" sx={{ mt: 0.5 }}>Plan regular income and expenses, then generate the entries when you’re ready.</Typography>
