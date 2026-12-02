@@ -1,98 +1,104 @@
 # BudgetNest Target Architecture
 
-## Status
-The local-first architecture is approved. As of 2026-12-01, the 'dev' branch contains web IndexedDB workflows through Phase 6 and an initial Phase 7 encrypted Google Drive backup/sync implementation. Phase 6 and Phase 7 still require local runtime validation; the current branch must not be described as a fully verified local-first product yet.
+## Status — 2026-12-02
+
+The approved product architecture is local-first. The web application runs from the repository root and uses Next.js, React, MUI, and IndexedDB through Dexie. The web runtime no longer requires Express, Supabase, a BudgetNest-hosted database, or a mandatory user account.
+
+The web feature migration through Phase 20 is implemented on `dev`, including local financial workflows, optional encrypted Google Drive backup, and global UI consistency work. These changes still require local runtime, build, and browser validation before the web app can be considered release-ready.
+
+The Google Drive workflow currently encrypts and merges a **web-local snapshot format**. A separate canonical cross-platform contract and complete web export adapter exist, but the active Drive workflow has not yet been migrated to that contract. Therefore, web-to-mobile cross-platform synchronization is **not yet complete**. Do not describe the current Drive workflow as cross-platform sync.
 
 ## Product decisions
-- Mobile and web are local-first and usable without a BudgetNest account.
-- Mobile uses SQLite; web uses IndexedDB through Dexie.
-- Google Drive is optional user-owned cloud storage, not a database.
-- Drive stores encrypted, versioned snapshots and immutable change batches in the user's app-specific Drive storage.
-- Financial data is encrypted on-device before upload. No BudgetNest-operated service receives plaintext financial records or recovery secrets.
-- Automatic sync runs when Drive is connected, network access is available, and the app is active. Manual Sync is always available.
-- Local use continues when Drive is disconnected, unavailable, or access is revoked.
-- Both platforms use the same versioned data contract, financial rules, backup envelope, and synchronization protocol.
+
+- Web and mobile must remain usable without a BudgetNest account or network connection.
+- Web uses IndexedDB through Dexie; mobile uses SQLite.
+- No Express or Supabase service is required for normal runtime financial workflows.
+- Google Drive is optional user-owned encrypted backup storage, not the runtime financial database.
+- Financial data is encrypted on-device before upload.
+- Disconnecting Drive must never delete local data.
+- Local use must continue when Drive is disconnected, unavailable, or access is revoked.
 
 ## Current web implementation
-- Accounts and Transactions use IndexedDB repositories.
-- Loans and Loan Payments use IndexedDB repositories.
-- Subscriptions and Subscription Payments use IndexedDB repositories.
-- Budgets, Goals, Activity, and Settings have been migrated to local IndexedDB workflows.
-- The dashboard reads local financial collections.
-- First-run migration helpers remain available to hydrate existing data from the legacy API.
-- Supabase and Express are retained until migration, auth, feedback, parity, and rollback requirements are verified.
-- The web client now includes encrypted Google Drive backup/sync primitives and a Settings workflow; cross-platform/mobile parity and full verification remain pending.
+
+- Accounts, transactions, transfers, budgets, goals, goal contributions, loans, loan payments, subscriptions, subscription payments, recurring rules, activity, and settings use local IndexedDB repositories.
+- Dashboard and reports read local financial collections.
+- Legacy migration helpers remain for importing data from the former API-backed application; they are not runtime API dependencies.
+- The Settings workflow supports encrypted Google Drive backup and restore.
+- The active Drive workflow uses a versioned web-local snapshot containing Dexie-shaped records. It merges snapshots and surfaces same-record conflicts.
+- Restore is restricted to an empty local workspace and applies records inside a Dexie transaction.
+- Backup validation checks record structure, collection-specific fields, references, and paired transfer invariants before accepting a snapshot.
+- Existing encrypted backups may contain loan records without a category; restore normalizes those older records to the legacy-compatible `personal_cash` category.
+- The canonical sync contract uses normalized collection names and integer minor-unit money fields. The complete web adapter exports the current web collections into that contract, but it is not yet wired into the active Drive workflow.
 
 ## Shared domain
-A framework-independent TypeScript domain package owns money arithmetic using integer minor units, account balance and transfer invariants, income/expense/net cash-flow aggregation, budget periods, goal contributions, loan schedules and repayment allocation, subscription/recurring date advancement, stable IDs, validation, and deterministic serialization.
 
-The domain package must not import React, React Native, Next.js, MUI, SQLite, Dexie, or browser/native APIs. Platform adapters implement persistence and device capabilities. Avoid copying domain functions between apps; settle package distribution/versioning before production consumption.
+Framework-independent TypeScript domain modules own financial rules, including money arithmetic, account balance and transfer invariants, cash-flow aggregation, budget periods, goal contributions, loan schedules and repayment allocation, subscription/recurring date advancement, validation, and deterministic serialization.
+
+Domain modules must not import React, React Native, Next.js, MUI, SQLite, Dexie, or browser/native APIs. Platform adapters own persistence and device capabilities. Avoid copying financial calculations between screens and repositories; UI previews and persisted operations must call the same domain functions.
 
 ## Local persistence
+
 | Platform | Source of truth | Adapter responsibilities |
 | --- | --- | --- |
-| Mobile | SQLite | Repositories, additive migrations, transactions, secure key storage |
 | Web | IndexedDB / Dexie | Repositories, schema upgrades, browser storage lifecycle, Web Crypto |
+| Mobile | SQLite | Repositories, additive migrations, transactions, secure key storage |
 
-Both stores use UUIDs, integer minor units, explicit currency, UTC event timestamps, local calendar dates where period semantics require them, and versioned schemas. Neither local database is replaced by a cloud copy without explicit user approval.
+Both stores use stable IDs, explicit currency, UTC timestamps for events, and local calendar dates where period semantics require them. Neither local database is replaced by a cloud copy without explicit user approval.
 
 ## Encryption and recovery
+
 - Generate a random 256-bit data-encryption key (DEK) on-device.
-- Encrypt each snapshot and change batch with AES-256-GCM using a unique nonce per encryption operation.
+- Encrypt each snapshot with AES-256-GCM using a unique nonce per encryption operation.
 - Authenticate format version, key identifier, schema version, and envelope metadata as additional authenticated data.
-- Protect the DEK with two independent recovery wrappers: a key-encryption key derived from the user's passphrase, and a separate random high-entropy recovery secret exported as a downloadable recovery file.
-- Use PBKDF2-HMAC-SHA256 with a unique salt and work factor benchmarked on supported devices. Revisit a memory-hard KDF only if a vetted cross-platform implementation can be shipped consistently.
-- Generate the recovery file locally. Never automatically upload it to Drive.
+- Protect the DEK with a passphrase-derived wrapper and a separate random recovery key.
+- Generate the recovery key locally and never automatically upload it to Drive.
 - Never upload or log a passphrase, raw DEK, recovery secret, plaintext financial record, or Google access token.
-- Keep unlocked keys in memory where possible; use platform secure storage for protected key material.
-- Support key rotation without losing access to older encrypted snapshots.
-- If every device and recovery method is lost, encrypted data is unrecoverable. Explain this before enabling sync.
+- Keep unlock secrets in memory where possible.
+- Explain clearly that losing both the passphrase and recovery key makes the backup unrecoverable.
 
-AES-GCM nonce uniqueness, KDF parameters, secure-storage behavior, OAuth token handling, and web XSS/CSP controls require security tests and review. Do not invent cryptographic primitives.
+AES-GCM nonce uniqueness, KDF parameters, secure-storage behavior, OAuth token handling, and web XSS/CSP controls still require security review and dedicated tests. Do not invent cryptographic primitives.
 
-## Google Drive integration
-- Request only the Google Drive app-data scope.
-- Each platform has its own OAuth client configuration; no Google password is collected.
-- Drive is a transport/storage provider, not an identity for financial records.
-- Use immutable encrypted change-batch files and encrypted snapshots. A small encrypted index may be rebuildable; do not rely on one mutable manifest as a transactional database.
-- Handle pagination, duplicate uploads, concurrent uploads, partial transfers, quota errors, token expiry, revoked access, and offline retry.
-- Disconnecting Drive never deletes local data.
-- Keep manual encrypted export/import independent of Drive.
+## Current Drive workflow and remaining sync work
 
-## Synchronization protocol
-Each operation includes protocol/schema version, globally unique operation ID, device ID and monotonically increasing device sequence, entity type and ID, operation type and base record version, changed fields or validated domain command, and UTC creation timestamp.
+The current implementation stores one encrypted full snapshot in the user's Drive app-data folder. It performs a baseline-aware merge and records conflicting same-ID changes for user review. This is useful as an optional web backup workflow, but it is not yet the intended cross-platform synchronization protocol.
 
-A local financial mutation and its outbox operation are committed atomically. Applying a remote operation and advancing its checkpoint are also atomic.
+Before enabling cross-platform sync:
 
-Merge policy:
-- Independent records merge automatically.
-- Non-overlapping field changes may merge after domain validation.
-- Same-field conflicts are retained and shown to the user.
-- Deletes create tombstones; edits against tombstones require review.
-- Retries are idempotent by operation ID.
-- Posted financial history is corrected by reversal/adjustment rather than silently rewritten.
-- Never use unqualified last-write-wins for amounts, balances, dates, payment allocations, or transaction types.
+1. Connect the active web Drive workflow to the canonical snapshot contract and its complete adapter.
+2. Implement validated canonical-to-web and canonical-to-mobile import adapters, including schema-version migrations.
+3. Verify every collection round-trips losslessly, including transfers, categories, loan categories, payments, recurring rules, goal contributions, subscriptions, activity, and settings.
+4. Define and test conflict handling, tombstones, duplicate retries, concurrent updates, and restore behavior across web and mobile.
+5. Keep the web-local backup format readable or provide an explicit migration for existing encrypted backups; do not silently invalidate users' existing Drive backups.
 
-## Snapshot and restore
-Use a portable, versioned logical JSON data contract, not raw SQLite or IndexedDB files. Encrypt before export/upload. Validate format, schema, authentication tag, record counts, references, and domain invariants before restore. Restore into a staging/local transaction and commit atomically only after validation. Show source, export time, record counts, and replacement impact before destructive restore. Preserve a recoverable local snapshot until restore succeeds. Support explicit migrations between supported backup schema versions.
+The longer-term synchronization design should use idempotent operations, stable operation IDs, device IDs and sequence numbers, atomic local outbox writes, and explicit conflict review. Never use unqualified last-write-wins for financial amounts, balances, dates, payment allocations, or transaction types.
+
+## Snapshot and restore requirements
+
+- Use a portable, versioned logical data contract for cross-platform sync, not raw IndexedDB or SQLite files.
+- Validate format, schema, authentication tag, record counts, required fields, references, and domain invariants before restore.
+- Restore through a staging/local transaction and commit atomically only after validation.
+- Show source, export time, record counts, and replacement impact before any destructive restore.
+- Preserve a recoverable local snapshot until restore succeeds.
+- Support explicit migrations between supported backup schema versions.
 
 ## Privacy and browser threat model
-Local-first does not make browser data immune to malicious scripts. Web must use a restrictive Content Security Policy, avoid unsafe HTML, keep secrets out of persistent web storage where possible, and minimize third-party scripts. IndexedDB can be lost when users clear browser data or storage is evicted; show sync status and warn about unsynchronized changes.
 
-## Delivery order
-1. Audit both repositories, financial behavior, Supabase schema/API dependencies, and data migration requirements.
-2. Define and test the shared domain contract.
-3. Migrate web to IndexedDB and remove financial API/auth dependencies only after data export/import is validated.
-4. Align both local schemas and workflows.
-5. Standardize portable backup and restore.
-6. Implement encryption, passphrase recovery, and downloadable recovery file.
-7. Implement Google OAuth and Drive transport.
-8. Implement append-only sync journal, idempotent merge, and conflict UI.
-9. Run cross-platform regression, migration, security, offline, and recovery tests.
+Local-first does not make browser data immune to malicious scripts. Web must use a restrictive Content Security Policy, avoid unsafe HTML, keep secrets out of persistent web storage where possible, and minimize third-party scripts. IndexedDB data can be lost if users clear browser data or storage is evicted; show backup status and warn about unsynchronized changes.
+
+## Delivery priorities
+
+1. Finish the React lifecycle, financial consistency, migration, and backup validation stabilization on `dev`.
+2. Generate and commit a reproducible dependency lockfile from the actual project dependency graph.
+3. Run local lint, typecheck, tests, production build, and browser workflow validation.
+4. Complete canonical import/export adapters for web and mobile.
+5. Migrate Drive to the canonical cross-platform snapshot contract without breaking existing encrypted backups.
+6. Run cross-platform regression, migration, offline, conflict, and recovery tests.
+7. Complete security review before treating Drive sync as production-ready.
 
 ## Non-goals
+
 - No BudgetNest-hosted financial database.
 - No mandatory BudgetNest account.
 - No plaintext financial data sent to a BudgetNest backend.
 - No silent cloud overwrite or automatic conflict winner for financial amounts.
-- No removal of historical Supabase migrations until data migration and rollback requirements are satisfied.
+- No removal of historical migrations until data migration and rollback requirements are verified.
