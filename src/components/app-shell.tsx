@@ -122,7 +122,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     useState<HTMLElement | null>(null);
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
   const [dismissedIds, setDismissedIds] = useState<string[]>([]);
-  const [notificationsLoading, setNotificationsLoading] = useState(false);
+  const [notificationsLoading, setNotificationsLoading] = useState(true);
   const welcomeOpen = useSyncExternalStore(subscribeWelcomeDismissal, getWelcomeOpenSnapshot, () => false);
   const dismissWelcome = () => {
     try { window.sessionStorage.setItem("budgetnest-welcome-dismissed", "1"); } catch { /* Session storage may be unavailable. */ }
@@ -134,7 +134,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     let debounceTimer: ReturnType<typeof setTimeout> | undefined;
 
     const loadNotifications = async () => {
-      setNotificationsLoading(true);
       try {
         const [accounts, budgets, goals, subscriptions, transactions] = await Promise.all([
           listLocalAccounts(),
