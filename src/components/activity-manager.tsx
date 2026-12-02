@@ -139,7 +139,9 @@ export function ActivityManager() {
     }
   }, [entityFilter, periodFilter]);
   useEffect(() => {
-    void load();
+    let active = true;
+    queueMicrotask(() => { if (active) void load(); });
+    return () => { active = false; loadSequence.current += 1; };
   }, [load]);
 
   const filtered = items.filter((item) => {

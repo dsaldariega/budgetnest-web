@@ -269,8 +269,9 @@ export function AccountsManager() {
   }, []);
 
   useEffect(() => {
-    void loadAccounts();
-    return () => loadController.current?.abort();
+    let active = true;
+    queueMicrotask(() => { if (active) void loadAccounts(); });
+    return () => { active = false; loadController.current?.abort(); };
   }, [loadAccounts]);
 
   function openCreate() {
