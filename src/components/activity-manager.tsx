@@ -121,14 +121,13 @@ export function ActivityManager() {
   const [periodFilter, setPeriodFilter] = useState("30");
 
   const load = useCallback(async () => {
-    setLoading(true);
-    setError("");
     try {
       const rows = await listLocalActivity({
         days: periodFilter === "all" ? undefined : Number(periodFilter),
         entityType: entityFilter === "all" ? undefined : entityFilter,
         limit: 500,
       });
+      setError("");
       setItems(rows as Activity[]);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Unable to load activity.");

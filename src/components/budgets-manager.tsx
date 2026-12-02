@@ -463,8 +463,6 @@ export function BudgetsManager() {
     const controller = new AbortController();
     loadController.current = controller;
     const { signal } = controller;
-    setLoading(true);
-    setError("");
     try {
       if (signal.aborted) return;
       const [localAccounts, localTransactions, localBudgets] = await Promise.all([

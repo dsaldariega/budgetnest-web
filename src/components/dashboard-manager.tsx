@@ -381,8 +381,6 @@ export function DashboardManager() {
   const [currencyFilter, setCurrencyFilter] = useState("preferred");
 
   const loadData = useCallback(async () => {
-    setLoading(true);
-    setError("");
     try {
       const [localAccounts, localTransactions, localBudgets, localGoals, localGoalContributions, localSubscriptions, currencySetting] = await Promise.all([
         listLocalAccounts(),
@@ -393,6 +391,7 @@ export function DashboardManager() {
         listLocalSubscriptions(),
         getLocalDatabase().settings.get("defaultCurrency"),
       ]);
+      setError("");
       setAccounts(localAccounts as Account[]);
       setTransactions(localTransactions as Transaction[]);
       setBudgets(localBudgets as Budget[]);

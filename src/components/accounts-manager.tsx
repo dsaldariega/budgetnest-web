@@ -257,11 +257,11 @@ export function AccountsManager() {
     const controller = new AbortController();
     loadController.current = controller;
     const { signal } = controller;
-    setLoading(true);
-    setError("");
     try {
       if (signal.aborted) return;
       const [localAccounts, localTransactions] = await Promise.all([listLocalAccounts(), listLocalTransactions()]);
+      if (signal.aborted) return;
+      setError("");
       setAccounts(localAccounts.map((a) => ({ ...a, created_at: a.createdAt })) as Account[]);
       setTransactions(localTransactions.map((t) => ({ account_id: t.account_id, transaction_type: t.transaction_type, amount: t.amount, transfer_direction: t.transfer_direction })) as BalanceTransaction[]);
     } catch (loadError) {
