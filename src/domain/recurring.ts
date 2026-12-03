@@ -1,4 +1,4 @@
-export type RecurringFrequency = "weekly" | "monthly" | "yearly";
+export type RecurringFrequency = "daily" | "weekly" | "monthly" | "yearly";
 
 function parseDate(value: string): Date {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) throw new Error("Enter a valid date.");
@@ -15,7 +15,8 @@ function formatDate(date: Date) { return date.toISOString().slice(0, 10); }
 export function advanceRecurringDateFromAnchor(anchor: string, occurrenceIndex: number, frequency: RecurringFrequency): string {
   const date = parseDate(anchor);
   if (!Number.isInteger(occurrenceIndex) || occurrenceIndex < 0) throw new Error("Invalid recurring interval.");
-  if (frequency === "weekly") date.setUTCDate(date.getUTCDate() + occurrenceIndex * 7);
+  if (frequency === "daily") date.setUTCDate(date.getUTCDate() + occurrenceIndex);
+  else if (frequency === "weekly") date.setUTCDate(date.getUTCDate() + occurrenceIndex * 7);
   else {
     const monthOffset = occurrenceIndex * (frequency === "yearly" ? 12 : 1);
     const targetMonth = date.getUTCMonth() + monthOffset;
@@ -48,4 +49,43 @@ export function getDueRecurringDates(input: {
     cursor = advanceRecurringDateFromAnchor(startDate, index, frequency);
   }
   return dates;
+}
+
+
+export interface RecurringPreviewRule {
+  id: string;
+  name: string;
+  is_active: boolean;
+  start_date: string;
+  next_occurrence_date: string;
+  frequency: RecurringFrequency;
+  interval_count: number;
+  end_date: string | null;
+}
+
+export interface RecurringPreviewEntry {
+  rule: RecurringPreviewRule;
+  dates: string[];
+}
+
+/** Build the same due-date preview used by the recurring generation workflow. */
+export function buildRecurringGenerationPreview(
+  rules: readonly RecurringPreviewRule[],
+  throughDate: string,
+): RecurringPreviewEntry[] {
+  if (!throughDate) return [];
+  return rules
+    .filter(rule => rule.is_active)
+    .map(rule => ({
+      rule,
+      dates: getDueRecurringDates({
+        startDate: rule.start_date,
+        nextOccurrenceDate: rule.next_occurrence_date,
+        throughDate,
+        frequency: rule.frequency,
+        intervalCount: rule.interval_count,
+        endDate: rule.end_date,
+      }),
+    }))
+    .filter(entry => entry.dates.length > 0);
 }
