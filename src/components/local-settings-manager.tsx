@@ -41,8 +41,6 @@ export function LocalSettingsManager() {
   const [currency, setCurrency] = useState("PHP");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
   const [toast, setToast] = useState<{ severity: "success" | "error"; message: string } | null>(null);
   const [exportingBackup, setExportingBackup] = useState(false);
   const [importingBackup, setImportingBackup] = useState(false);
@@ -61,7 +59,7 @@ export function LocalSettingsManager() {
       if (typeof setting?.value === "string") setCurrency(setting.value);
       setRecordCounts(Object.fromEntries(counts));
     }).catch(cause => {
-      if (active) setError(cause instanceof Error ? cause.message : "Unable to load settings.");
+      if (active) setToast({ severity: "error", message: cause instanceof Error ? cause.message : "Unable to load settings." });
     }).finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, []);
@@ -69,19 +67,15 @@ export function LocalSettingsManager() {
   async function saveCurrency(value: string) {
     setCurrency(value);
     setSaving(true);
-    setError("");
-    setNotice("");
     try {
       const now = new Date().toISOString();
       await getLocalDatabase().settings.put({
         id: "defaultCurrency", key: "defaultCurrency", value, createdAt: now, updatedAt: now,
       });
       window.dispatchEvent(new Event("budgetnest:data-changed"));
-      setNotice("Default currency saved on this device.");
       setToast({ severity: "success", message: "Default currency saved on this device." });
     } catch (cause) {
       const message = cause instanceof Error ? cause.message : "Unable to save currency.";
-      setError(message);
       setToast({ severity: "error", message });
     } finally {
       setSaving(false);
@@ -90,8 +84,6 @@ export function LocalSettingsManager() {
 
   async function exportFullBackup() {
     setExportingBackup(true);
-    setError("");
-    setNotice("");
     try {
       const db = getLocalDatabase();
       const deviceSetting = await db.settings.get("syncDeviceId");
@@ -100,8 +92,7 @@ export function LocalSettingsManager() {
       const snapshot = await createCompleteWebCanonicalSnapshot(deviceId);
       const filename = "budgetnest-backup-" + new Date().toISOString().slice(0, 10) + ".json";
       downloadBackup(filename, snapshot);
-      setNotice("Complete BudgetNest backup saved to your device.");
-      setToast({ severity: "success", message: "Backup saved to this device successfully." });
+        setToast({ severity: "success", message: "Backup saved to this device successfully." });
     } catch (cause) {
       const message = cause instanceof Error ? cause.message : "Unable to create a complete backup. Check your local data for unresolved references.";
       setError(message);
@@ -135,7 +126,6 @@ export function LocalSettingsManager() {
       validateCanonicalSnapshot(parsed);
       await restoreCompleteWebCanonicalSnapshot(parsed);
       window.dispatchEvent(new Event("budgetnest:data-changed"));
-      setNotice("Complete BudgetNest backup imported successfully.");
       setToast({ severity: "success", message: "Backup restored successfully." });
     } catch (cause) {
       const message = cause instanceof Error ? cause.message : "Unable to import the BudgetNest backup.";
