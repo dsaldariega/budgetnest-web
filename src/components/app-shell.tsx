@@ -66,6 +66,7 @@ import { revokeGoogleDriveSession } from "@/sync/google-drive-session";
 const drawerWidth = 252;
 const WELCOME_DISMISSED_EVENT = "budgetnest:welcome-dismissed";
 const GOOGLE_DRIVE_STATUS_EVENT = "budgetnest:google-drive-status";
+const waitForDisconnectTransition = () => new Promise<void>((resolve) => window.setTimeout(resolve, 650));
 function subscribeWelcomeDismissal(callback: () => void) {
   window.addEventListener(WELCOME_DISMISSED_EVENT, callback);
   return () => window.removeEventListener(WELCOME_DISMISSED_EVENT, callback);
@@ -221,7 +222,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     setAccountMenu(null);
     setGoogleDriveDisconnecting(true);
     try {
-      await revokeGoogleDriveSession();
+      await Promise.all([
+        revokeGoogleDriveSession(),
+        waitForDisconnectTransition(),
+      ]);
     } finally {
       setGoogleDriveConnected(false);
       setGoogleDriveEmail("");
