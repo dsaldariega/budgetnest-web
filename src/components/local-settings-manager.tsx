@@ -228,7 +228,7 @@ export function LocalSettingsManager() {
     <Stack spacing={3}>
       <Box className="budgetnest-page-header">
         <Typography variant="h4" fontWeight={700} letterSpacing={-0.8}>Settings</Typography>
-        <Typography color="text.secondary" sx={{ mt: 0.7 }}>Manage preferences and data stored on this device.</Typography>
+        <Typography color="text.secondary" sx={{ mt: 0.7 }}>Manage preferences and import or export your BudgetNest data.</Typography>
       </Box>
       {error && <Alert severity="error" onClose={() => setError("")}>{error}</Alert>}
       {notice && <Alert severity="success" onClose={() => setNotice("")}>{notice}</Alert>}
@@ -287,13 +287,13 @@ export function LocalSettingsManager() {
           <Box>
             <Stack direction="row" spacing={1.2} alignItems="center">
               <BackupRounded color="primary" />
-              <Typography variant="h6" fontWeight={700}>Full local backup</Typography>
+              <Typography variant="h6" fontWeight={700}>Complete data backup</Typography>
             </Stack>
             <Typography variant="body2" color="text.secondary" sx={{ mt: 0.8 }}>
               Export all supported BudgetNest financial collections into one versioned JSON snapshot. This includes accounts, transactions, budgets, goals and contributions, recurring rules, subscriptions and payments, loans and repayments, activity history, and app preferences. It does not include login credentials or Google authorization tokens.
             </Typography>
             <Alert severity="warning">
-              Portable JSON backups, including the portable Google Drive backup, are not encrypted. Anyone with access to a backup file can read your financial records. Store backups securely and delete unnecessary copies. The existing encrypted Web Drive sync backup remains a separate option.
+              Portable JSON backups, including the portable Google Drive backup, are not encrypted. Anyone with access to a backup file can read your financial records. Store backups securely and delete unnecessary copies. 
             </Alert>
           </Box>
           <Stack direction={{ xs: "column", sm: "row" }} spacing={1.2}>
@@ -306,7 +306,7 @@ export function LocalSettingsManager() {
             </Button>
           </Stack>
           <Typography variant="caption" color="text.secondary">
-            {Object.values(recordCounts).reduce((sum, count) => sum + count, 0).toLocaleString()} local records across {Object.keys(recordCounts).length} local collections. Export is read-only and does not change data on this device.
+            {Object.values(recordCounts).reduce((sum, count) => sum + count, 0).toLocaleString()} records on this device across {Object.keys(recordCounts).length} collections. Export is read-only and does not change data on this device.
           </Typography>
         </Stack>
       </Paper>
@@ -348,7 +348,7 @@ export function LocalSettingsManager() {
         </DialogActions>
       </Dialog>
       <GoogleDriveSyncManager />
-      <Alert severity="info">BudgetNest stores financial data locally in this browser. Drive can store either the existing encrypted Web sync backup or an unencrypted portable JSON backup. Drive is storage, not a live financial database.</Alert>
+      <Alert severity="info">BudgetNest stores financial data locally in this browser. Google Drive stores user-accessible portable JSON backups. You can download a backup file and import it on another device. Drive is backup storage, not a live financial database.</Alert>
     </Stack>
   );
 }
