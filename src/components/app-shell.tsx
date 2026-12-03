@@ -14,6 +14,7 @@ import {
   AutorenewOutlined,
   DashboardOutlined,
   DarkModeOutlined,
+  EventRepeatOutlined,
   HistoryRounded,
   InfoOutlined,
   KeyboardArrowDown,
@@ -101,7 +102,7 @@ const navGroups = [
         href: "/subscriptions",
         icon: <AutorenewOutlined />,
       },
-      { label: "Recurring", href: "/recurring", icon: <AutorenewOutlined /> },
+      { label: "Recurring", href: "/recurring", icon: <EventRepeatOutlined /> },
     ],
   },
   {
