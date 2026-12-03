@@ -232,32 +232,41 @@ export function LocalSettingsManager() {
       </Box>
       {error && <Alert severity="error" onClose={() => setError("")}>{error}</Alert>}
       {notice && <Alert severity="success" onClose={() => setNotice("")}>{notice}</Alert>}
-      <Paper variant="outlined" sx={{ p: { xs: 2, sm: 3 }, borderRadius: 1.5 }}>
-        <Stack spacing={2}>
-          <Stack direction="row" spacing={1.2} alignItems="center">
-            <SettingsRounded color="primary" />
-            <Typography variant="h6" fontWeight={700}>General preferences</Typography>
-          </Stack>
-          <TextField select label="Default currency" value={currency} onChange={event => void saveCurrency(event.target.value)} disabled={loading || saving} helperText="Used as the default currency when creating new accounts. Existing account currencies are not changed." sx={{ maxWidth: 420 }}>
-            {currencies.map(item => <MenuItem key={item.code} value={item.code}>{item.code} — {item.name}</MenuItem>)}
-          </TextField>
-          {loading && <CircularProgress size={20} />}
-        </Stack>
-      </Paper>
-      <Paper variant="outlined" sx={{ p: { xs: 2, sm: 3 }, borderRadius: 1.5 }}>
-        <Stack spacing={2}>
-          <Stack direction="row" spacing={1.2} alignItems="center">
-            <PaletteRounded color="primary" />
-            <Typography variant="h6" fontWeight={700}>Appearance</Typography>
-          </Stack>
-          <Typography variant="body2" color="text.secondary">Choose how BudgetNest looks on this device.</Typography>
-          <ToggleButtonGroup exclusive value={preference} onChange={(_, value) => { if (value) setPreference(value); }} size="small" sx={{ alignSelf: "flex-start", flexWrap: "wrap" }}>
-            <ToggleButton value="light">Light</ToggleButton>
-            <ToggleButton value="dark">Dark</ToggleButton>
-            <ToggleButton value="system">System</ToggleButton>
-          </ToggleButtonGroup>
-        </Stack>
-      </Paper>
+      <Box
+        sx={{
+          display: "grid",
+          gridTemplateColumns: { xs: "1fr", md: "repeat(2, minmax(0, 1fr))" },
+          gap: 3,
+          alignItems: "stretch",
+        }}
+      >
+              <Paper variant="outlined" sx={{ p: { xs: 2, sm: 3 }, borderRadius: 1.5 }}>
+                <Stack spacing={2}>
+                  <Stack direction="row" spacing={1.2} alignItems="center">
+                    <SettingsRounded color="primary" />
+                    <Typography variant="h6" fontWeight={700}>General preferences</Typography>
+                  </Stack>
+                  <TextField select label="Default currency" value={currency} onChange={event => void saveCurrency(event.target.value)} disabled={loading || saving} helperText="Used as the default currency when creating new accounts. Existing account currencies are not changed." sx={{ maxWidth: 420 }}>
+                    {currencies.map(item => <MenuItem key={item.code} value={item.code}>{item.code} — {item.name}</MenuItem>)}
+                  </TextField>
+                  {loading && <CircularProgress size={20} />}
+                </Stack>
+              </Paper>
+        <Paper variant="outlined" sx={{ p: { xs: 2, sm: 3 }, borderRadius: 1.5 }}>
+                <Stack spacing={2}>
+                  <Stack direction="row" spacing={1.2} alignItems="center">
+                    <PaletteRounded color="primary" />
+                    <Typography variant="h6" fontWeight={700}>Appearance</Typography>
+                  </Stack>
+                  <Typography variant="body2" color="text.secondary">Choose how BudgetNest looks on this device.</Typography>
+                  <ToggleButtonGroup exclusive value={preference} onChange={(_, value) => { if (value) setPreference(value); }} size="small" sx={{ alignSelf: "flex-start", flexWrap: "wrap" }}>
+                    <ToggleButton value="light">Light</ToggleButton>
+                    <ToggleButton value="dark">Dark</ToggleButton>
+                    <ToggleButton value="system">System</ToggleButton>
+                  </ToggleButtonGroup>
+                </Stack>
+              </Paper>
+      </Box>
       <Paper variant="outlined" sx={{ p: { xs: 2, sm: 3 }, borderRadius: 1.5 }}>
         <Stack spacing={2}>
           <Box>
