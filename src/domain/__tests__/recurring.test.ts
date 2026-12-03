@@ -1,6 +1,6 @@
 import { strict as assert } from "node:assert";
 import test from "node:test";
-import { advanceRecurringDateFromAnchor, getDueRecurringDates } from "../recurring";
+import { advanceRecurringDateFromAnchor, buildRecurringGenerationPreview, getDueRecurringDates } from "../recurring";
 
 test("monthly recurring dates remain anchored and clamp month ends", () => {
   assert.equal(advanceRecurringDateFromAnchor("2026-01-31", 1, "monthly"), "2026-02-28");
@@ -27,4 +27,38 @@ test("weekly intervals and occurrence cap are enforced", () => {
     startDate: "2026-01-01", nextOccurrenceDate: "2026-01-01",
     throughDate: "2027-01-01", frequency: "weekly", intervalCount: 1, maxOccurrences: 2,
   }), /Too many/);
+});
+
+
+test("daily recurring dates advance by calendar days and honor intervals", () => {
+  assert.deepEqual(getDueRecurringDates({
+    startDate: "2026-01-01", nextOccurrenceDate: "2026-01-01",
+    throughDate: "2026-01-06", frequency: "daily", intervalCount: 2,
+  }), ["2026-01-01", "2026-01-03", "2026-01-05"]);
+  assert.equal(advanceRecurringDateFromAnchor("2026-01-01", 3, "daily"), "2026-01-04");
+});
+
+test("generation preview includes only active schedules with due occurrences", () => {
+  const preview = buildRecurringGenerationPreview([
+    { id: "daily", name: "Daily", is_active: true, start_date: "2026-01-01", next_occurrence_date: "2026-01-03", frequency: "daily", interval_count: 1, end_date: null },
+    { id: "paused", name: "Paused", is_active: false, start_date: "2026-01-01", next_occurrence_date: "2026-01-01", frequency: "daily", interval_count: 1, end_date: null },
+    { id: "future", name: "Future", is_active: true, start_date: "2026-02-01", next_occurrence_date: "2026-02-01", frequency: "monthly", interval_count: 1, end_date: null },
+  ], "2026-01-05");
+
+  assert.deepEqual(preview, [{
+    rule: { id: "daily", name: "Daily", is_active: true, start_date: "2026-01-01", next_occurrence_date: "2026-01-03", frequency: "daily", interval_count: 1, end_date: null },
+    dates: ["2026-01-03", "2026-01-04", "2026-01-05"],
+  }]);
+});
+
+test("generation preview returns empty for a blank date or no due schedules", () => {
+  const rules = [{ id: "future", name: "Future", is_active: true, start_date: "2026-02-01", next_occurrence_date: "2026-02-01", frequency: "monthly" as const, interval_count: 1, end_date: null }];
+  assert.deepEqual(buildRecurringGenerationPreview(rules, ""), []);
+  assert.deepEqual(buildRecurringGenerationPreview(rules, "2026-01-31"), []);
+});
+
+test("generation preview surfaces invalid schedule dates", () => {
+  assert.throws(() => buildRecurringGenerationPreview([{
+    id: "invalid", name: "Invalid", is_active: true, start_date: "2026-02-30", next_occurrence_date: "2026-02-30", frequency: "monthly", interval_count: 1, end_date: null,
+  }], "2026-03-31"), /valid date/i);
 });
