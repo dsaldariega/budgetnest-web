@@ -40,7 +40,7 @@ import {
   Typography,
 } from "@mui/material";
 import { listLocalAccounts, listLocalTransactions, saveLocalAccount, updateLocalAccount, getLocalDatabase } from "@/database";
-import { deleteLocalAccount } from "@/database/account-repository";
+import { deleteLocalAccount, getLocalAccountDeleteImpact, type LocalAccountDeleteImpact } from "@/database/account-repository";
 import { SuccessToast } from "@/components/success-toast";
 
 type AccountType =
@@ -239,6 +239,8 @@ export function AccountsManager() {
     account: Account;
   } | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Account | null>(null);
+  const [deleteImpact, setDeleteImpact] = useState<LocalAccountDeleteImpact | null>(null);
+  const [deleteImpactLoading, setDeleteImpactLoading] = useState(false);
   const [showArchived, setShowArchived] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -273,6 +275,22 @@ export function AccountsManager() {
     queueMicrotask(() => { if (active) void loadAccounts(); });
     return () => { active = false; loadController.current?.abort(); };
   }, [loadAccounts]);
+
+  useEffect(() => {
+    let active = true;
+    if (!deleteTarget) {
+      setDeleteImpact(null);
+      setDeleteImpactLoading(false);
+      return;
+    }
+    setDeleteImpact(null);
+    setDeleteImpactLoading(true);
+    void getLocalAccountDeleteImpact(deleteTarget.id)
+      .then((impact) => { if (active) setDeleteImpact(impact); })
+      .catch(() => { if (active) setDeleteImpact(null); })
+      .finally(() => { if (active) setDeleteImpactLoading(false); });
+    return () => { active = false; };
+  }, [deleteTarget]);
 
   function openCreate() {
     setEditingAccount(null);
@@ -711,11 +729,43 @@ export function AccountsManager() {
         <DialogTitle fontWeight={700}>Delete this account?</DialogTitle>
         <DialogContent>
           <Typography color="text.secondary" variant="body2">
-            You are about to permanently remove <strong>{deleteTarget?.name}</strong> from this browser&apos;s active data.
-            Its transactions (including both sides of transfers), budgets, savings goals and contributions,
-            loans and payments, subscriptions and payments, and recurring rules will also be removed.
-            This is a local-only action; deleted records are retained as tombstones for backup/sync integrity.
+            You are about to remove <strong>{deleteTarget?.name}</strong> from this browser&apos;s active data.
+            Its related financial records will also be removed from the active workspace.
           </Typography>
+          {deleteImpactLoading ? (
+            <Stack direction="row" alignItems="center" spacing={1} sx={{ mt: 2 }}>
+              <CircularProgress size={17} />
+              <Typography variant="body2" color="text.secondary">
+                Checking related records…
+              </Typography>
+            </Stack>
+          ) : deleteImpact ? (
+            <Box sx={{ mt: 2, p: 1.5, borderRadius: 1.25, bgcolor: "action.hover" }}>
+              <Typography variant="body2" fontWeight={700} sx={{ mb: 0.7 }}>
+                Records affected
+              </Typography>
+              <Typography variant="body2" color="text.secondary">
+                {[
+                  [deleteImpact.transactions, "transaction"],
+                  [deleteImpact.budgets, "budget"],
+                  [deleteImpact.goals, "goal"],
+                  [deleteImpact.loans, "loan"],
+                  [deleteImpact.subscriptions, "subscription"],
+                  [deleteImpact.recurringRules, "recurring rule"],
+                ]
+                  .filter(([count]) => Number(count) > 0)
+                  .map(([count, label]) => String(count) + " " + (Number(count) === 1 ? label : String(label) + "s"))
+                  .join(" · ") || "No related records will be removed."}
+              </Typography>
+              <Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 1 }}>
+                Deleted records remain as tombstones for backup and sync integrity.
+              </Typography>
+            </Box>
+          ) : (
+            <Alert severity="warning" sx={{ mt: 2 }}>
+              The related-record impact could not be checked. Cancel and try again before deleting this account.
+            </Alert>
+          )}
         </DialogContent>
         <DialogActions sx={{ px: 3, pb: 2.5 }}>
           <Button
@@ -729,7 +779,7 @@ export function AccountsManager() {
             color="error"
             variant="contained"
             onClick={() => void deleteAccount()}
-            disabled={saving}
+            disabled={saving || deleteImpactLoading || !deleteImpact}
           >
             {saving ? (
               <CircularProgress size={18} color="inherit" />
