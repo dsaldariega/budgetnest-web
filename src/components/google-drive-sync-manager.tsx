@@ -178,8 +178,8 @@ export function GoogleDriveSyncManager() {
         </Box>
         {error && <Alert severity="error" onClose={() => setError("")}>{error}</Alert>}
         {!token || expired ? (
-          <Button variant="outlined" startIcon={<Google />} onClick={connect} disabled={!ready}>
-            {token ? "Reconnect Google Drive" : "Connect Google Drive"}
+          <Button variant="outlined" startIcon={connecting ? <CircularProgress size={16} /> : <Google />} onClick={connect} disabled={!ready || connecting || disconnecting}>
+            {connecting ? "Connecting to Google…" : token ? "Reconnect Google Drive" : "Connect Google Drive"}
           </Button>
         ) : (
           <>
