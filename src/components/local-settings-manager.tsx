@@ -165,7 +165,7 @@ export function LocalSettingsManager() {
         display: "grid",
         gridTemplateColumns: { xs: "1fr", md: "repeat(2, minmax(0, 1fr))" },
         gap: 3,
-        alignItems: "stretch",
+        alignItems: "start",
       }}>
         <Paper variant="outlined" sx={{ p: { xs: 2, sm: 3 }, borderRadius: 1.5 }}>
           <Stack spacing={2}>
@@ -214,8 +214,8 @@ export function LocalSettingsManager() {
         </Paper>
       </Box>
 
-      <Paper variant="outlined" sx={{ p: 2, borderRadius: 1.5 }}>
-        <Stack spacing={2}>
+      <Paper variant="outlined" sx={{ p: { xs: 2, sm: 3 }, borderRadius: 1.5 }}>
+        <Stack spacing={2.5}>
           <Box>
             <Stack direction="row" spacing={1.2} alignItems="center">
               <BackupRounded color="primary" />
@@ -227,22 +227,17 @@ export function LocalSettingsManager() {
             </Typography>
           </Box>
 
-          <Box sx={{
-            display: "grid",
-            gridTemplateColumns: { xs: "1fr", md: "repeat(2, minmax(0, 1fr))" },
-            gap: 2,
-            alignItems: "start",
-          }}>
+          <Stack spacing={2}>
             <Paper variant="outlined" sx={{ p: 2, minWidth: 0 }}>
-              <Stack spacing={1.5} sx={{ height: "100%" }}>
-                <Stack direction="row" spacing={1} alignItems="center">
+              <Stack spacing={1.5}>
+                <Stack direction="row" spacing={1.2} alignItems="center">
                   <FolderOpenRounded color="primary" />
                   <Typography variant="subtitle1" fontWeight={700}>On this device</Typography>
                 </Stack>
-                <Typography variant="body2" color="text.secondary" sx={{ flexGrow: 1 }}>
+                <Typography variant="body2" color="text.secondary">
                   Save a complete JSON backup to your computer or restore one you already have.
                 </Typography>
-                <Stack direction="row" spacing={1} sx={{ mt: "auto" }}>
+                <Stack direction={{ xs: "column", sm: "row" }} spacing={1}>
                   <Button
                     fullWidth
                     variant="contained"
@@ -269,7 +264,7 @@ export function LocalSettingsManager() {
             </Paper>
 
             <GoogleDriveSyncManager />
-          </Box>
+          </Stack>
 
           <Alert severity="warning">
             Portable JSON backups are not encrypted. Anyone with access to a backup file can read your financial records. Store backup files securely. Restores are permitted only into an empty BudgetNest workspace.
