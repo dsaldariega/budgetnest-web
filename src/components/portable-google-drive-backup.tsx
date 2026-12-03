@@ -1,11 +1,11 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Alert, Button, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle,
   Box, Paper, Stack, Typography,
 } from "@mui/material";
-import { CloudDownloadRounded, CloudUploadRounded, RefreshRounded } from "@mui/icons-material";
+import { CloudDownloadRounded, CloudUploadRounded } from "@mui/icons-material";
 import { createCompleteWebCanonicalSnapshot } from "@/sync/complete-adapters";
 import { restoreCompleteWebCanonicalSnapshot } from "@/sync/complete-import";
 import { createCanonicalBackupPreview, type CanonicalBackupPreview } from "@/sync/backup-preview";
@@ -44,22 +44,6 @@ export function PortableGoogleDriveBackup({ token }: { token: string }) {
       if (active) setError(cause instanceof Error ? cause.message : "Unable to list Google Drive backups.");
     });
     return () => { active = false; };
-  }, [token]);
-
-  const refreshBackups = useCallback(async () => {
-    if (!token) return;
-    setBusy(true);
-    setError("");
-    try {
-      const result = await listPortableBudgetNestBackups(token);
-      setFolder(result.folder);
-      setFiles(result.files);
-      setSelectedId(current => result.files.some(file => file.id === current) ? current : result.files[0]?.id ?? "");
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Unable to list Google Drive backups.");
-    } finally {
-      setBusy(false);
-    }
   }, [token]);
 
   async function saveToDrive() {
@@ -110,7 +94,6 @@ export function PortableGoogleDriveBackup({ token }: { token: string }) {
       setStatus("Google Drive backup imported into this empty workspace.");
       setPendingSnapshot(null);
       setPreview(null);
-      window.setTimeout(() => window.location.reload(), 250);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Unable to import the Google Drive backup.");
     } finally {
@@ -126,20 +109,6 @@ export function PortableGoogleDriveBackup({ token }: { token: string }) {
 
   return (
     <Stack spacing={1.5} sx={{ width: "100%" }}>
-      {folder && (
-        <Stack direction="row" justifyContent="flex-end">
-          <Button
-            variant="text"
-            size="small"
-            aria-label="Refresh Google Drive backups"
-            onClick={() => void refreshBackups()}
-            disabled={busy}
-            sx={{ minWidth: 40, px: 1 }}
-          >
-            <RefreshRounded />
-          </Button>
-        </Stack>
-      )}
       {error && <Alert severity="error">{error}</Alert>}
       {status && <Alert severity="success">{status}</Alert>}
 
