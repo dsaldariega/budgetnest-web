@@ -216,60 +216,50 @@ export function LocalSettingsManager() {
             </Typography>
           </Box>
 
-          <Box>
-            <Typography variant="subtitle1" fontWeight={700} sx={{ mb: 1.2 }}>Back up your data</Typography>
-            <Box sx={{
-              display: "grid",
-              gridTemplateColumns: { xs: "1fr", sm: "1fr" },
-              gap: 1.5,
-            }}>
-              <Paper variant="outlined" sx={{ p: 2 }}>
-                <Stack spacing={1.2} alignItems="flex-start">
-                  <FolderOpenRounded color="primary" />
-                  <Typography fontWeight={600}>Save to your device</Typography>
-                  <Typography variant="body2" color="text.secondary">
-                    Download one complete JSON backup to your computer.
-                  </Typography>
-                  <Button
-                    variant="contained"
-                    startIcon={exportingBackup ? <CircularProgress size={16} color="inherit" /> : <CloudDownloadRounded />}
-                    onClick={() => void exportFullBackup()}
-                    disabled={exportingBackup || importingBackup}
-                  >
-                    {exportingBackup ? "Preparing backup…" : "Save to your device"}
-                  </Button>
-                </Stack>
-              </Paper>
-            </Box>
-          </Box>
+          <Box sx={{
+            display: "grid",
+            gridTemplateColumns: { xs: "1fr", md: "repeat(2, minmax(0, 1fr))" },
+            gap: 2,
+            alignItems: "stretch",
+          }}>
+            <Paper variant="outlined" sx={{ p: 2 }}>
+              <Stack spacing={1.5} alignItems="flex-start" sx={{ height: "100%" }}>
+                <Typography variant="subtitle1" fontWeight={700}>Back up your data</Typography>
+                <FolderOpenRounded color="primary" />
+                <Typography fontWeight={600}>Save to your device</Typography>
+                <Typography variant="body2" color="text.secondary" sx={{ flexGrow: 1 }}>
+                  Download one complete JSON backup to your computer.
+                </Typography>
+                <Button
+                  variant="contained"
+                  startIcon={exportingBackup ? <CircularProgress size={16} color="inherit" /> : <CloudDownloadRounded />}
+                  onClick={() => void exportFullBackup()}
+                  disabled={exportingBackup || importingBackup}
+                >
+                  {exportingBackup ? "Preparing backup…" : "Save to your device"}
+                </Button>
+              </Stack>
+            </Paper>
 
-          <Box>
-            <Typography variant="subtitle1" fontWeight={700} sx={{ mb: 1.2 }}>Restore your data</Typography>
-            <Box sx={{
-              display: "grid",
-              gridTemplateColumns: { xs: "1fr", sm: "1fr" },
-              gap: 1.5,
-            }}>
-              <Paper variant="outlined" sx={{ p: 2 }}>
-                <Stack spacing={1.2} alignItems="flex-start">
-                  <FolderOpenRounded color="primary" />
-                  <Typography fontWeight={600}>Import data from your device</Typography>
-                  <Typography variant="body2" color="text.secondary">
-                    Choose a BudgetNest JSON backup from your computer.
-                  </Typography>
-                  <Button
-                    variant="outlined"
-                    component="label"
-                    startIcon={importingBackup ? <CircularProgress size={16} color="inherit" /> : <CloudUploadRounded />}
-                    disabled={exportingBackup || importingBackup}
-                  >
-                    Import data from your device
-                    <input hidden type="file" accept=".json,application/json" onChange={chooseFullBackup} />
-                  </Button>
-                </Stack>
-              </Paper>
-
-            </Box>
+            <Paper variant="outlined" sx={{ p: 2 }}>
+              <Stack spacing={1.5} alignItems="flex-start" sx={{ height: "100%" }}>
+                <Typography variant="subtitle1" fontWeight={700}>Restore your data</Typography>
+                <FolderOpenRounded color="primary" />
+                <Typography fontWeight={600}>Import data from your device</Typography>
+                <Typography variant="body2" color="text.secondary" sx={{ flexGrow: 1 }}>
+                  Choose a BudgetNest JSON backup from your computer.
+                </Typography>
+                <Button
+                  variant="outlined"
+                  component="label"
+                  startIcon={importingBackup ? <CircularProgress size={16} color="inherit" /> : <CloudUploadRounded />}
+                  disabled={exportingBackup || importingBackup}
+                >
+                  Import data from your device
+                  <input hidden type="file" accept=".json,application/json" onChange={chooseFullBackup} />
+                </Button>
+              </Stack>
+            </Paper>
           </Box>
 
           <GoogleDriveSyncManager />
