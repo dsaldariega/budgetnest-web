@@ -210,7 +210,7 @@ export async function saveLocalSubscriptionPayment(subscriptionId:string,input:{
  const billingDate=subscription.next_billing_date;assertSubscriptionDate(billingDate,"billing date");
  const nextBillingDate=addSubscriptionBillingPeriod(billingDate,subscription.billing_frequency),now=timestamp();
  const payment={id:newId(),user_id:input.user_id,subscription_id:subscriptionId,amount:Number(input.amount),billing_date:billingDate,paid_date:input.paid_date,notes:input.notes,createdAt:now,updatedAt:now};
- const transaction={id:"subscription-payment-"+payment.id,account_id:subscription.account_id,transaction_type:"expense" as const,amount:payment.amount,category:subscription.category,description:"Subscription payment: "+subscription.name,transaction_date:billingDate,transfer_group_id:null,transfer_direction:null,createdAt:now,updatedAt:now};
+ const transaction={id:"subscription-payment-"+payment.id,account_id:subscription.account_id,transaction_type:"expense" as const,amount:payment.amount,category:subscription.category,description:"Subscription payment: "+subscription.name,transaction_date:input.paid_date,transfer_group_id:null,transfer_direction:null,createdAt:now,updatedAt:now};
  await db.transaction("rw",db.subscriptionPayments,db.subscriptions,db.transactions,async()=>{
   const current=await db.subscriptions.get(subscriptionId);if(!current||current.deletedAt||!current.is_active||current.next_billing_date!==billingDate)throw new Error("Subscription billing schedule changed. Please try again.");
   await db.subscriptionPayments.add(payment);await db.transactions.add(transaction);await db.subscriptions.put({...current,next_billing_date:nextBillingDate,updatedAt:now});
