@@ -2,7 +2,7 @@
 
 import { ChangeEvent, useEffect, useState } from "react";
 import {
-  Alert, Box, Button, CircularProgress, MenuItem, Paper, Stack,
+  Alert, Box, Button, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, MenuItem, Paper, Stack,
   TextField, ToggleButton, ToggleButtonGroup, Typography,
 } from "@mui/material";
 import { DownloadRounded, FileUploadRounded, PaletteRounded, SettingsRounded, BackupRounded } from "@mui/icons-material";
@@ -78,6 +78,7 @@ export function LocalSettingsManager() {
   const [exportingBackup, setExportingBackup] = useState(false);
   const [importingBackup, setImportingBackup] = useState(false);
   const [recordCounts, setRecordCounts] = useState<Record<string, number>>({});
+  const [pendingBackupFile, setPendingBackupFile] = useState<File | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -124,9 +125,19 @@ export function LocalSettingsManager() {
     } finally { setExportingBackup(false); }
   }
 
-  async function importFullBackup(event: ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0]; event.target.value = "";
+  function chooseFullBackup(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    event.target.value = "";
     if (!file) return;
+    setError("");
+    setNotice("");
+    setPendingBackupFile(file);
+  }
+
+  async function importFullBackup() {
+    const file = pendingBackupFile;
+    if (!file) return;
+    setPendingBackupFile(null);
     setImportingBackup(true); setError(""); setNotice("");
     try {
       if (file.size > 10 * 1024 * 1024) throw new Error("Choose a BudgetNest JSON backup smaller than 10 MB.");
@@ -282,7 +293,7 @@ export function LocalSettingsManager() {
             </Button>
             <Button variant="outlined" component="label" startIcon={importingBackup ? <CircularProgress size={16} color="inherit" /> : <FileUploadRounded />} disabled={exportingBackup || importingBackup}>
               {importingBackup ? "Importing…" : "Import backup to empty device"}
-              <input hidden type="file" accept=".json,application/json" onChange={event => void importFullBackup(event)} />
+              <input hidden type="file" accept=".json,application/json" onChange={chooseFullBackup} />
             </Button>
           </Stack>
           <Typography variant="caption" color="text.secondary">
@@ -290,6 +301,43 @@ export function LocalSettingsManager() {
           </Typography>
         </Stack>
       </Paper>
+      <Dialog
+        open={Boolean(pendingBackupFile)}
+        onClose={() => {
+          if (!importingBackup) setPendingBackupFile(null);
+        }}
+        fullWidth
+        maxWidth="sm"
+      >
+        <DialogTitle fontWeight={700}>Import BudgetNest backup?</DialogTitle>
+        <DialogContent>
+          <Typography color="text.secondary">
+            {pendingBackupFile
+              ? `You selected “${pendingBackupFile.name}”. BudgetNest will validate the file and restore it only to an empty local workspace.`
+              : ""}
+          </Typography>
+          <Alert severity="warning" sx={{ mt: 2 }}>
+            This is a data restore operation. Do not continue if this browser already contains financial records you want to keep.
+          </Alert>
+        </DialogContent>
+        <DialogActions sx={{ px: 3, pb: 2.5 }}>
+          <Button
+            color="inherit"
+            onClick={() => setPendingBackupFile(null)}
+            disabled={importingBackup}
+          >
+            Cancel
+          </Button>
+          <Button
+            variant="contained"
+            onClick={() => void importFullBackup()}
+            disabled={importingBackup || !pendingBackupFile}
+            startIcon={importingBackup ? <CircularProgress size={16} color="inherit" /> : <BackupRounded />}
+          >
+            {importingBackup ? "Restoring…" : "Restore backup"}
+          </Button>
+        </DialogActions>
+      </Dialog>
       <GoogleDriveSyncManager />
       <Alert severity="info">BudgetNest stores financial data locally in this browser. Drive can store either the existing encrypted Web sync backup or an unencrypted portable JSON backup. Drive is storage, not a live financial database.</Alert>
     </Stack>
