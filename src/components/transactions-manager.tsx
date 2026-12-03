@@ -821,16 +821,20 @@ export function TransactionsManager() {
             sx={{ alignSelf: { xs: "flex-end", sm: "center" } }}
           >
             <Tooltip title="Clear filters">
-              <IconButton
-                onClick={() => {
-                  setSearch("");
-                  setTypeFilter("all");
-                  setAccountFilter("all");
-                  setMonthFilter("all");
-                }}
-              >
-                <FilterAltOffRounded />
-              </IconButton>
+              <span>
+                <IconButton
+                  onClick={() => {
+                    setSearch("");
+                    setTypeFilter("all");
+                    setAccountFilter("all");
+                    setMonthFilter("all");
+                  }}
+                  disabled={!search && typeFilter === "all" && accountFilter === "all" && monthFilter === "all"}
+                  aria-label="Clear transaction filters"
+                >
+                  <FilterAltOffRounded />
+                </IconButton>
+              </span>
             </Tooltip>
             <Tooltip title="Refresh">
               <span>
@@ -885,7 +889,9 @@ export function TransactionsManager() {
             <Typography color="text.secondary" variant="body2">
               {transactions.length
                 ? "Try changing or clearing your filters."
-                : "Record your first income, expense, or transfer to see your account balances update."}
+                : activeAccounts.length
+                  ? "Record your first income, expense, or transfer to see your account balances update."
+                  : "Add an active account first, then record your first transaction."}
             </Typography>
             {!transactions.length && activeAccounts.length > 0 && (
               <Button
@@ -902,6 +908,11 @@ export function TransactionsManager() {
               >
                 Add your first transaction
               </Button>
+            )}
+            {!transactions.length && activeAccounts.length === 0 && (
+              <Typography variant="caption" color="text.secondary" sx={{ mt: 0.5 }}>
+                Create an account from the Accounts screen to get started.
+              </Typography>
             )}
           </Stack>
         </Paper>
