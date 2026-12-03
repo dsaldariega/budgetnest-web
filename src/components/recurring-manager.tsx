@@ -17,6 +17,7 @@ import {
 } from "@/database";
 import type { AccountRecord, RecurringRuleRecord } from "@/database";
 import type { RecurringFrequency } from "@/domain/recurring";
+import { getDueRecurringDates } from "@/domain/recurring";
 
 const categories: Record<"income" | "expense", string[]> = {
   income: ["Salary", "Business", "Freelance", "Investment", "Gift", "Other income"],
@@ -82,6 +83,28 @@ export function RecurringManager() {
 
   const accountById = useMemo(() => new Map(accounts.map(account => [account.id, account] as const)), [accounts]);
   const activeRules = rules.filter(rule => rule.is_active);
+  const generationPreview = useMemo(() => {
+    if (!throughDate) return { entries: [] as { rule: RecurringRuleRecord; dates: string[] }[], error: "" };
+    try {
+      const entries = activeRules.map(rule => ({
+        rule,
+        dates: getDueRecurringDates({
+          startDate: rule.start_date,
+          nextOccurrenceDate: rule.next_occurrence_date,
+          throughDate,
+          frequency: rule.frequency as RecurringFrequency,
+          intervalCount: rule.interval_count,
+          endDate: rule.end_date,
+        }),
+      })).filter(entry => entry.dates.length > 0);
+      return { entries, error: "" };
+    } catch (e) {
+      return {
+        entries: [] as { rule: RecurringRuleRecord; dates: string[] }[],
+        error: e instanceof Error ? e.message : "Unable to preview recurring entries.",
+      };
+    }
+  }, [activeRules, throughDate]);
   function openCreate() {
     const first = accounts[0];
     setEditing(null);
@@ -235,6 +258,33 @@ export function RecurringManager() {
           <Stack spacing={2} sx={{ pt: 1 }}>
             <Typography color="text.secondary" variant="body2">This creates all scheduled income and expenses due through the selected date. Existing occurrences will not be duplicated.</Typography>
             <TextField label="Generate through" type="date" value={throughDate} onChange={e => setThroughDate(e.target.value)} InputLabelProps={{ shrink: true }} fullWidth />
+            {generationPreview.error ? (
+              <Alert severity="error">{generationPreview.error}</Alert>
+            ) : (
+              <Box>
+                <Alert severity="info" sx={{ mb: 1.5 }}>
+                  Preview: {generationPreview.entries.reduce((total, entry) => total + entry.dates.length, 0)} transaction(s) across {generationPreview.entries.length} schedule(s).
+                  Existing occurrences are still protected from duplication.
+                </Alert>
+                {generationPreview.entries.length ? (
+                  <Stack spacing={1} divider={<Divider flexItem />}>
+                    {generationPreview.entries.map(({ rule, dates }) => (
+                      <Box key={rule.id}>
+                        <Stack direction="row" justifyContent="space-between" spacing={1}>
+                          <Typography variant="body2" fontWeight={650}>{rule.name}</Typography>
+                          <Typography variant="body2" color="text.secondary">{dates.length} {dates.length === 1 ? "entry" : "entries"}</Typography>
+                        </Stack>
+                        <Typography variant="caption" color="text.secondary">
+                          {dates.map(date => new Date(date + "T00:00:00").toLocaleDateString("en-PH", { month: "short", day: "numeric", year: "numeric" })).join(" · ")}
+                        </Typography>
+                      </Box>
+                    ))}
+                  </Stack>
+                ) : (
+                  <Typography variant="body2" color="text.secondary">No active recurring entries are due through this date.</Typography>
+                )}
+              </Box>
+            )}
             {error && <Alert severity="error">{error}</Alert>}
           </Stack>
         </DialogContent>
