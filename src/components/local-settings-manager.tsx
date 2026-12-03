@@ -222,47 +222,43 @@ export function LocalSettingsManager() {
             gap: 2,
             alignItems: "stretch",
           }}>
-            <Paper variant="outlined" sx={{ p: 2 }}>
-              <Stack spacing={1.5} alignItems="flex-start" sx={{ height: "100%" }}>
-                <Typography variant="subtitle1" fontWeight={700}>Back up your data</Typography>
-                <FolderOpenRounded color="primary" />
-                <Typography fontWeight={600}>Save to your device</Typography>
+            <Paper variant="outlined" sx={{ p: 2, minWidth: 0 }}>
+              <Stack spacing={1.5} sx={{ height: "100%" }}>
+                <Stack direction="row" spacing={1} alignItems="center">
+                  <FolderOpenRounded color="primary" />
+                  <Typography variant="subtitle1" fontWeight={700}>On this device</Typography>
+                </Stack>
                 <Typography variant="body2" color="text.secondary" sx={{ flexGrow: 1 }}>
-                  Download one complete JSON backup to your computer.
+                  Save a complete JSON backup to your computer or restore one you already have.
                 </Typography>
-                <Button
-                  variant="contained"
-                  startIcon={exportingBackup ? <CircularProgress size={16} color="inherit" /> : <CloudDownloadRounded />}
-                  onClick={() => void exportFullBackup()}
-                  disabled={exportingBackup || importingBackup}
-                >
-                  {exportingBackup ? "Preparing backup…" : "Save to your device"}
-                </Button>
+                <Stack direction="row" spacing={1} sx={{ mt: "auto" }}>
+                  <Button
+                    fullWidth
+                    variant="contained"
+                    startIcon={exportingBackup ? <CircularProgress size={16} color="inherit" /> : <CloudDownloadRounded />}
+                    onClick={() => void exportFullBackup()}
+                    disabled={exportingBackup || importingBackup}
+                    sx={{ minWidth: 0 }}
+                  >
+                    {exportingBackup ? "Preparing…" : "Back up"}
+                  </Button>
+                  <Button
+                    fullWidth
+                    variant="outlined"
+                    component="label"
+                    startIcon={importingBackup ? <CircularProgress size={16} /> : <CloudUploadRounded />}
+                    disabled={exportingBackup || importingBackup}
+                    sx={{ minWidth: 0 }}
+                  >
+                    Restore
+                    <input hidden type="file" accept=".json,application/json" onChange={chooseFullBackup} />
+                  </Button>
+                </Stack>
               </Stack>
             </Paper>
 
-            <Paper variant="outlined" sx={{ p: 2 }}>
-              <Stack spacing={1.5} alignItems="flex-start" sx={{ height: "100%" }}>
-                <Typography variant="subtitle1" fontWeight={700}>Restore your data</Typography>
-                <FolderOpenRounded color="primary" />
-                <Typography fontWeight={600}>Import data from your device</Typography>
-                <Typography variant="body2" color="text.secondary" sx={{ flexGrow: 1 }}>
-                  Choose a BudgetNest JSON backup from your computer.
-                </Typography>
-                <Button
-                  variant="outlined"
-                  component="label"
-                  startIcon={importingBackup ? <CircularProgress size={16} color="inherit" /> : <CloudUploadRounded />}
-                  disabled={exportingBackup || importingBackup}
-                >
-                  Import data from your device
-                  <input hidden type="file" accept=".json,application/json" onChange={chooseFullBackup} />
-                </Button>
-              </Stack>
-            </Paper>
+            <GoogleDriveSyncManager />
           </Box>
-
-          <GoogleDriveSyncManager />
 
           <Alert severity="warning">
             Portable JSON backups are not encrypted. Anyone with access to a backup file can read your financial records. Store backup files securely. Restores are permitted only into an empty BudgetNest workspace.
