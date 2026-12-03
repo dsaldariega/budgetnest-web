@@ -4,10 +4,15 @@ export const GOOGLE_DRIVE_STATUS_EVENT = "budgetnest:google-drive-status";
 
 let accessToken = "";
 let connectedEmail = "";
+let expiresAt: number | null = null;
+let expiryTimer: ReturnType<typeof setTimeout> | undefined;
 
-export function setGoogleDriveSession(token: string, email: string) {
+export function setGoogleDriveSession(token: string, email: string, tokenExpiresAt: number) {
+  if (expiryTimer) clearTimeout(expiryTimer);
   accessToken = token;
   connectedEmail = email;
+  expiresAt = tokenExpiresAt;
+  expiryTimer = setTimeout(() => clearGoogleDriveSession(), Math.max(0, tokenExpiresAt - Date.now()));
   if (typeof window !== "undefined") {
     window.dispatchEvent(new CustomEvent(GOOGLE_DRIVE_STATUS_EVENT, {
       detail: { connected: true, email },
@@ -16,12 +21,15 @@ export function setGoogleDriveSession(token: string, email: string) {
 }
 
 export function getGoogleDriveSession() {
-  return { token: accessToken, email: connectedEmail };
+  return { token: accessToken, email: connectedEmail, expiresAt };
 }
 
 export function clearGoogleDriveSession() {
+  if (expiryTimer) clearTimeout(expiryTimer);
+  expiryTimer = undefined;
   accessToken = "";
   connectedEmail = "";
+  expiresAt = null;
   if (typeof window !== "undefined") {
     window.dispatchEvent(new CustomEvent(GOOGLE_DRIVE_STATUS_EVENT, {
       detail: { connected: false, email: "" },
