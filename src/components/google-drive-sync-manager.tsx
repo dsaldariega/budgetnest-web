@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { Alert, Box, Button, CircularProgress, Paper, Snackbar, Stack, Typography } from "@mui/material";
 import { Google, LinkOffRounded } from "@mui/icons-material";
 import { PortableGoogleDriveBackup } from "@/components/portable-google-drive-backup";
-import { clearGoogleDriveSession, setGoogleDriveSession, revokeGoogleDriveSession } from "@/sync/google-drive-session";
+import { clearGoogleDriveSession, getGoogleDriveSession, setGoogleDriveSession, revokeGoogleDriveSession } from "@/sync/google-drive-session";
 
 declare global {
   interface Window {
@@ -28,12 +28,12 @@ const GOOGLE_DRIVE_STATUS_EVENT = "budgetnest:google-drive-status";
 const GOOGLE_DRIVE_DISCONNECT_EVENT = "budgetnest:google-drive-disconnect";
 
 export function GoogleDriveSyncManager() {
-  const [token, setToken] = useState("");
+  const [token, setToken] = useState(() => getGoogleDriveSession().token);
   const [ready, setReady] = useState(false);
   const [error, setError] = useState("");
   const [toast, setToast] = useState<{ severity: "success" | "error"; message: string } | null>(null);
-  const [expiresAt, setExpiresAt] = useState<number | null>(null);
-  const [expired, setExpired] = useState(false);
+  const [expiresAt, setExpiresAt] = useState<number | null>(() => getGoogleDriveSession().expiresAt);
+  const [expired, setExpired] = useState(() => !getGoogleDriveSession().token);
   const [connecting, setConnecting] = useState(false);
   const [disconnecting, setDisconnecting] = useState(false);
   const client = useRef<{ requestAccessToken(options?: { prompt?: string }): void } | null>(null);
@@ -62,9 +62,10 @@ export function GoogleDriveSyncManager() {
             if (!profileResponse.ok) throw new Error("Google connected, but the account email could not be retrieved.");
             const profile = await profileResponse.json() as { email?: string };
             const email = typeof profile.email === "string" ? profile.email : "";
+            const tokenExpiresAt = Date.now() + (response.expires_in ?? 3600) * 1000;
             setToken(response.access_token);
-            setGoogleDriveSession(response.access_token, email);
-            setExpiresAt(Date.now() + (response.expires_in ?? 3600) * 1000);
+            setGoogleDriveSession(response.access_token, email, tokenExpiresAt);
+            setExpiresAt(tokenExpiresAt);
             setExpired(false);
             setError("");
             setToast({ severity: "success", message: email ? `Connected to Google Drive as ${email}.` : "Connected to Google Drive successfully." });
