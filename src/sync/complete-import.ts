@@ -2,7 +2,8 @@ import { getLocalDatabase, type TransactionRecord, type LoanPaymentRecord, type 
 import { fromMinorUnits, validateCanonicalSnapshot, type CanonicalRecord, type CanonicalSnapshot } from "./contract";
 import { currencyExponent } from "./adapters";
 
-const TABLES = ["accounts","categories","recurring_rules","transactions","budgets","goals","goal_contributions","subscriptions","subscriptionPayments","loans","loanPayments","activity","settings"] as const;
+const DATA_TABLES = ["accounts","categories","recurring_rules","transactions","budgets","goals","goal_contributions","subscriptions","subscriptionPayments","loans","loanPayments","activity","guestState"] as const;
+const RESTORE_TABLES = [...DATA_TABLES,"settings","syncChanges","syncConflicts"] as const;
 const deleted = (r: CanonicalRecord) => r.deletedAt ? { deletedAt: r.deletedAt } : {};
 const transferDirection = (value: unknown): TransferDirection | null =>
   value === "in" ? "in" : value === "out" ? "out" : null;
@@ -32,11 +33,6 @@ function categoryName(categories: Map<string, CanonicalRecord>, id: unknown, lab
 export async function restoreCompleteWebCanonicalSnapshot(snapshot: CanonicalSnapshot): Promise<void> {
   validateCanonicalSnapshot(snapshot);
   const db = getLocalDatabase();
-  const counts = await Promise.all(TABLES.map(async name => [name, await db.table(name).count()] as const));
-  if (counts.some(([, count]) => count > 0)) {
-    throw new Error("Canonical restore is available only on an empty local workspace. Use Google Drive Sync to merge into an existing workspace.");
-  }
-
   const c = snapshot.collections;
   const accounts = new Map((c.accounts ?? []).map(r => [r.id, r]));
   const categories = new Map((c.categories ?? []).map(r => [r.id, r]));
@@ -69,12 +65,21 @@ export async function restoreCompleteWebCanonicalSnapshot(snapshot: CanonicalSna
   const localActivity=(c.activity_logs??[]).map(r=>({id:r.id,action:str(r,"action","activity "+r.id),entity_type:typeof r.entityType==="string"?r.entityType:null,entity_id:typeof r.entityId==="string"?r.entityId:null,details:typeof r.details==="object"&&r.details!==null?r.details as Record<string,unknown>:{},created_at:typeof r.occurredAt==="string"?r.occurredAt:r.createdAt,createdAt:r.createdAt,updatedAt:r.updatedAt,...deleted(r)}));
   const localSettings=(c.app_settings??[]).map(r=>({id:str(r,"key","setting "+r.id),key:str(r,"key","setting "+r.id),value:r.value,createdAt:r.createdAt,updatedAt:r.updatedAt,...deleted(r)}));
 
-  await db.transaction("rw",TABLES.map(name=>db.table(name)),async()=>{
+  await db.transaction("rw",RESTORE_TABLES.map(name=>db.table(name)),async()=>{
+    const counts = await Promise.all(DATA_TABLES.map(async name => [name, await db.table(name).count()] as const));
+    if (counts.some(([, count]) => count > 0)) {
+      throw new Error("Canonical restore is available only on an empty local workspace. Use Google Drive Sync to merge into an existing workspace.");
+    }
     await db.accounts.bulkPut(localAccounts); await db.categories.bulkPut(localCategories); await db.recurring_rules.bulkPut(localRecurring);
     await db.transactions.bulkPut(localTransactions); await db.budgets.bulkPut(localBudgets); await db.goals.bulkPut(localGoals);
     await db.goal_contributions.bulkPut(localContributions); await db.loans.bulkPut(localLoans); await db.loanPayments.bulkPut(localLoanPayments);
     await db.subscriptions.bulkPut(localSubscriptions); await db.subscriptionPayments.bulkPut(localSubscriptionPayments);
     await db.activity.bulkPut(localActivity); await db.settings.bulkPut(localSettings);
+    // A restore establishes a new local baseline. Keep the local device identity,
+    // but discard stale sync metadata from the pre-restore workspace.
+    await db.settings.delete("syncBaseline");
+    await db.syncChanges.clear();
+    await db.syncConflicts.clear();
   });
   if (typeof window !== "undefined") window.dispatchEvent(new Event("budgetnest:data-changed"));
 }
