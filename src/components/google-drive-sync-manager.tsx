@@ -15,6 +15,7 @@ declare global {
             scope: string;
             callback: (response: { access_token?: string; error?: string; expires_in?: number }) => void;
           }): { requestAccessToken(options?: { prompt?: string }): void };
+          revoke(token: string, callback?: () => void): void;
         };
       };
     };
@@ -22,6 +23,8 @@ declare global {
 }
 
 const CLIENT_ID = process.env.NEXT_PUBLIC_GOOGLE_DRIVE_CLIENT_ID ?? "";
+const GOOGLE_DRIVE_STATUS_EVENT = "budgetnest:google-drive-status";
+const GOOGLE_DRIVE_DISCONNECT_EVENT = "budgetnest:google-drive-disconnect";
 
 export function GoogleDriveSyncManager() {
   const [token, setToken] = useState("");
@@ -49,6 +52,7 @@ export function GoogleDriveSyncManager() {
           setExpiresAt(Date.now() + (response.expires_in ?? 3600) * 1000);
           setExpired(false);
           setError("");
+          window.dispatchEvent(new CustomEvent(GOOGLE_DRIVE_STATUS_EVENT, { detail: { connected: true } }));
         },
       });
     };
@@ -66,9 +70,28 @@ export function GoogleDriveSyncManager() {
   useEffect(() => {
     if (expiresAt === null) return;
     const remaining = Math.max(0, expiresAt - Date.now());
-    const timeoutId = window.setTimeout(() => setExpired(true), remaining);
+    const timeoutId = window.setTimeout(() => {
+      setExpired(true);
+      window.dispatchEvent(new CustomEvent(GOOGLE_DRIVE_STATUS_EVENT, { detail: { connected: false } }));
+    }, remaining);
     return () => window.clearTimeout(timeoutId);
   }, [expiresAt]);
+
+  useEffect(() => {
+    const disconnect = () => {
+      const activeToken = token;
+      if (activeToken && window.google?.accounts.oauth2) {
+        window.google.accounts.oauth2.revoke(activeToken, () => {});
+      }
+      setToken("");
+      setExpiresAt(null);
+      setExpired(false);
+      setError("");
+      window.dispatchEvent(new CustomEvent(GOOGLE_DRIVE_STATUS_EVENT, { detail: { connected: false } }));
+    };
+    window.addEventListener(GOOGLE_DRIVE_DISCONNECT_EVENT, disconnect);
+    return () => window.removeEventListener(GOOGLE_DRIVE_DISCONNECT_EVENT, disconnect);
+  }, [token]);
 
   function connect() {
     if (!CLIENT_ID) {
