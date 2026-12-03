@@ -165,7 +165,7 @@ export function GoogleDriveSyncManager() {
               <Button
                 size="small"
                 color="inherit"
-                startIcon={<LinkOffRounded />}
+                startIcon={disconnecting ? <CircularProgress size={14} /> : <LinkOffRounded />}
                 disabled={disconnecting || connecting}
                 onClick={() => window.dispatchEvent(new Event(GOOGLE_DRIVE_DISCONNECT_EVENT))}
               >
