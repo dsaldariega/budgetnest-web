@@ -40,9 +40,9 @@ export function clearGoogleDriveSession() {
 export function revokeGoogleDriveSession(): Promise<void> {
   const token = accessToken;
   clearGoogleDriveSession();
-  if (!token || typeof window === "undefined" || !window.google?.accounts.oauth2) {
-    return Promise.resolve();
-  }
+  if (!token || typeof window === "undefined") return Promise.resolve();
+  const google = (window as Window & { google?: { accounts: { oauth2: { revoke(token: string, callback?: () => void): void } } } }).google;
+  if (!google?.accounts.oauth2) return Promise.resolve();
 
   return new Promise(resolve => {
     let settled = false;
@@ -52,7 +52,7 @@ export function revokeGoogleDriveSession(): Promise<void> {
       resolve();
     };
     try {
-      window.google.accounts.oauth2.revoke(token, finish);
+      google.accounts.oauth2.revoke(token, finish);
       window.setTimeout(finish, 1200);
     } catch {
       finish();
@@ -60,14 +60,3 @@ export function revokeGoogleDriveSession(): Promise<void> {
   });
 }
 
-declare global {
-  interface Window {
-    google?: {
-      accounts: {
-        oauth2: {
-          revoke(token: string, callback?: () => void): void;
-        };
-      };
-    };
-  }
-}
