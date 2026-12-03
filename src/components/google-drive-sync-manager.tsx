@@ -114,7 +114,7 @@ export function GoogleDriveSyncManager() {
   }
 
   return (
-    <Paper variant="outlined" sx={{ p: 2, borderRadius: 1.5, minWidth: 0, height: "100%" }}>
+    <Paper variant="outlined" sx={{ p: { xs: 2, sm: 3 }, borderRadius: 1.5 }}>
       <Stack spacing={2}>
         <Box>
           <Stack direction="row" spacing={1.2} alignItems="center" justifyContent="space-between">
@@ -144,7 +144,6 @@ export function GoogleDriveSyncManager() {
           </Button>
         ) : (
           <>
-            <Alert severity="success">Google Drive is connected for this session.</Alert>
             <PortableGoogleDriveBackup token={token} />
           </>
         )}
