@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Alert, Box, Button, Paper, Snackbar, Stack, Typography } from "@mui/material";
-import { Google } from "@mui/icons-material";
+import { Google, LinkOffRounded } from "@mui/icons-material";
 import { PortableGoogleDriveBackup } from "@/components/portable-google-drive-backup";
 
 declare global {
@@ -117,9 +117,21 @@ export function GoogleDriveSyncManager() {
     <Paper variant="outlined" sx={{ p: 2, borderRadius: 1.5, minWidth: 0, height: "100%" }}>
       <Stack spacing={2}>
         <Box>
-          <Stack direction="row" spacing={1.2} alignItems="center">
-            <Google color="primary" />
-            <Typography variant="h6" fontWeight={700}>Google Drive</Typography>
+          <Stack direction="row" spacing={1.2} alignItems="center" justifyContent="space-between">
+            <Stack direction="row" spacing={1.2} alignItems="center">
+              <Google color="primary" />
+              <Typography variant="h6" fontWeight={700}>Google Drive</Typography>
+            </Stack>
+            {token && !expired && (
+              <Button
+                size="small"
+                color="inherit"
+                startIcon={<LinkOffRounded />}
+                onClick={() => window.dispatchEvent(new Event(GOOGLE_DRIVE_DISCONNECT_EVENT))}
+              >
+                Disconnect
+              </Button>
+            )}
           </Stack>
           <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
             Save backups to your own Google Drive or import a backup you saved there.
