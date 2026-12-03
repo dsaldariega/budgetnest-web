@@ -2,7 +2,7 @@
 
 import { ChangeEvent, useEffect, useState } from "react";
 import {
-  Alert, Box, Button, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle,
+  Alert, Box, Button, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, Snackbar,
   MenuItem, Paper, Stack, TextField, ToggleButton, ToggleButtonGroup, Typography,
 } from "@mui/material";
 import {
@@ -43,6 +43,7 @@ export function LocalSettingsManager() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [toast, setToast] = useState<{ severity: "success" | "error"; message: string } | null>(null);
   const [exportingBackup, setExportingBackup] = useState(false);
   const [importingBackup, setImportingBackup] = useState(false);
   const [recordCounts, setRecordCounts] = useState<Record<string, number>>({});
@@ -77,8 +78,11 @@ export function LocalSettingsManager() {
       });
       window.dispatchEvent(new Event("budgetnest:data-changed"));
       setNotice("Default currency saved on this device.");
+      setToast({ severity: "success", message: "Default currency saved on this device." });
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Unable to save currency.");
+      const message = cause instanceof Error ? cause.message : "Unable to save currency.";
+      setError(message);
+      setToast({ severity: "error", message });
     } finally {
       setSaving(false);
     }
@@ -97,8 +101,11 @@ export function LocalSettingsManager() {
       const filename = "budgetnest-backup-" + new Date().toISOString().slice(0, 10) + ".json";
       downloadBackup(filename, snapshot);
       setNotice("Complete BudgetNest backup saved to your device.");
+      setToast({ severity: "success", message: "Backup saved to this device successfully." });
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Unable to create a complete backup. Check your local data for unresolved references.");
+      const message = cause instanceof Error ? cause.message : "Unable to create a complete backup. Check your local data for unresolved references.";
+      setError(message);
+      setToast({ severity: "error", message });
     } finally {
       setExportingBackup(false);
     }
@@ -128,9 +135,12 @@ export function LocalSettingsManager() {
       validateCanonicalSnapshot(parsed);
       await restoreCompleteWebCanonicalSnapshot(parsed);
       setNotice("Complete BudgetNest backup imported successfully. Refreshing the page…");
+      setToast({ severity: "success", message: "Backup restored successfully. Refreshing…" });
       window.setTimeout(() => window.location.reload(), 250);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Unable to import the BudgetNest backup.");
+      const message = cause instanceof Error ? cause.message : "Unable to import the BudgetNest backup.";
+      setError(message);
+      setToast({ severity: "error", message });
     } finally {
       setImportingBackup(false);
     }
@@ -147,8 +157,9 @@ export function LocalSettingsManager() {
         </Typography>
       </Box>
 
-      {error && <Alert severity="error" onClose={() => setError("")}>{error}</Alert>}
-      {notice && <Alert severity="success" onClose={() => setNotice("")}>{notice}</Alert>}
+      <Snackbar open={Boolean(toast)} autoHideDuration={4500} onClose={() => setToast(null)} anchorOrigin={{ vertical: "bottom", horizontal: "center" }}>
+        {toast ? <Alert severity={toast.severity} variant="filled" onClose={() => setToast(null)} sx={{ width: "100%" }}>{toast.message}</Alert> : undefined}
+      </Snackbar>
 
       <Box sx={{
         display: "grid",
@@ -203,8 +214,8 @@ export function LocalSettingsManager() {
         </Paper>
       </Box>
 
-      <Paper variant="outlined" sx={{ p: { xs: 2, sm: 3 }, borderRadius: 1.5 }}>
-        <Stack spacing={2.5}>
+      <Paper variant="outlined" sx={{ p: 2, borderRadius: 1.5 }}>
+        <Stack spacing={2}>
           <Box>
             <Stack direction="row" spacing={1.2} alignItems="center">
               <BackupRounded color="primary" />

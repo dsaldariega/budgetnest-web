@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Alert, Box, Button, Paper, Stack, Typography } from "@mui/material";
+import { Alert, Box, Button, Paper, Snackbar, Stack, Typography } from "@mui/material";
 import { Google } from "@mui/icons-material";
 import { PortableGoogleDriveBackup } from "@/components/portable-google-drive-backup";
 
@@ -30,6 +30,7 @@ export function GoogleDriveSyncManager() {
   const [token, setToken] = useState("");
   const [ready, setReady] = useState(false);
   const [error, setError] = useState("");
+  const [toast, setToast] = useState<{ severity: "success" | "error"; message: string } | null>(null);
   const [expiresAt, setExpiresAt] = useState<number | null>(null);
   const [expired, setExpired] = useState(false);
   const client = useRef<{ requestAccessToken(options?: { prompt?: string }): void } | null>(null);
@@ -45,13 +46,16 @@ export function GoogleDriveSyncManager() {
         scope: "https://www.googleapis.com/auth/drive.file",
         callback: response => {
           if (response.error || !response.access_token) {
-            setError(response.error || "Google authorization failed.");
+            const message = response.error || "Google authorization failed. Please try connecting again.";
+            setError(message);
+            setToast({ severity: "error", message: `Failed to connect to Google Drive: ${message}` });
             return;
           }
           setToken(response.access_token);
           setExpiresAt(Date.now() + (response.expires_in ?? 3600) * 1000);
           setExpired(false);
           setError("");
+          setToast({ severity: "success", message: "Connected to Google Drive successfully." });
           window.dispatchEvent(new CustomEvent(GOOGLE_DRIVE_STATUS_EVENT, { detail: { connected: true } }));
         },
       });
@@ -95,18 +99,22 @@ export function GoogleDriveSyncManager() {
 
   function connect() {
     if (!CLIENT_ID) {
-      setError("Configure NEXT_PUBLIC_GOOGLE_DRIVE_CLIENT_ID in the frontend environment first.");
+      const message = "Configure NEXT_PUBLIC_GOOGLE_DRIVE_CLIENT_ID in the frontend environment first.";
+      setError(message);
+      setToast({ severity: "error", message: `Failed to connect to Google Drive: ${message}` });
       return;
     }
     if (!client.current) {
-      setError("Google authorization is still loading. Please try again.");
+      const message = "Google authorization is still loading. Please try again.";
+      setError(message);
+      setToast({ severity: "error", message: `Failed to connect to Google Drive: ${message}` });
       return;
     }
     client.current.requestAccessToken();
   }
 
   return (
-    <Paper variant="outlined" sx={{ p: { xs: 2, sm: 3 }, borderRadius: 1.5 }}>
+    <Paper variant="outlined" sx={{ p: 2, borderRadius: 1.5, minWidth: 0, height: "100%" }}>
       <Stack spacing={2}>
         <Box>
           <Stack direction="row" spacing={1.2} alignItems="center">
@@ -129,6 +137,9 @@ export function GoogleDriveSyncManager() {
           </>
         )}
       </Stack>
+      <Snackbar open={Boolean(toast)} autoHideDuration={4500} onClose={() => setToast(null)} anchorOrigin={{ vertical: "bottom", horizontal: "center" }}>
+        {toast ? <Alert severity={toast.severity} variant="filled" onClose={() => setToast(null)} sx={{ width: "100%" }}>{toast.message}</Alert> : undefined}
+      </Snackbar>
     </Paper>
   );
 }
