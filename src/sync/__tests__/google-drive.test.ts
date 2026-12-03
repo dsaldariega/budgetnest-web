@@ -72,7 +72,7 @@ test("backup listing is scoped to the app-created BudgetNest folder", async () =
     const result = await listPortableBudgetNestBackups("token");
     assert.equal(result.folder.id, "folder-2");
     assert.deepEqual(result.files.map(file => file.id), ["backup-1"]);
-    assert.ok(calls[1].includes("'folder-2' in parents"));
+    assert.ok(new URL(calls[1]).searchParams.get("q")?.includes("'folder-2' in parents"));
     assert.ok(!calls.some(url => url.includes("appDataFolder")));
   } finally {
     globalThis.fetch = originalFetch;
