@@ -127,9 +127,21 @@ export function PortableGoogleDriveBackup({ token }: { token: string }) {
   return (
     <Stack spacing={1.5} sx={{ width: "100%" }}>
       {folder && (
-        <Link href={`https://drive.google.com/drive/folders/${folder.id}`} target="_blank" rel="noopener noreferrer" underline="hover" sx={{ display: "inline-flex", alignItems: "center", gap: 0.5, width: "fit-content" }}>
-          Open BudgetNest folder in Google Drive <OpenInNewRounded fontSize="inherit" />
-        </Link>
+        <Stack direction="row" alignItems="center" justifyContent="space-between" spacing={1}>
+          <Link href={`https://drive.google.com/drive/folders/${folder.id}`} target="_blank" rel="noopener noreferrer" underline="hover" sx={{ display: "inline-flex", alignItems: "center", gap: 0.5, minWidth: 0 }}>
+            Open BudgetNest folder <OpenInNewRounded fontSize="inherit" />
+          </Link>
+          <Button
+            variant="text"
+            size="small"
+            aria-label="Refresh Google Drive backups"
+            onClick={() => void refreshBackups()}
+            disabled={busy}
+            sx={{ minWidth: 40, px: 1, flexShrink: 0 }}
+          >
+            <RefreshRounded />
+          </Button>
+        </Stack>
       )}
       {error && <Alert severity="error">{error}</Alert>}
       {status && <Alert severity="success">{status}</Alert>}
@@ -183,16 +195,6 @@ export function PortableGoogleDriveBackup({ token }: { token: string }) {
             sx={{ minWidth: 0 }}
           >
             Restore
-          </Button>
-          <Button
-            variant="text"
-            size="small"
-            aria-label="Refresh Google Drive backups"
-            onClick={() => void refreshBackups()}
-            disabled={busy}
-            sx={{ minWidth: 40, px: 1 }}
-          >
-            <RefreshRounded />
           </Button>
         </Stack>
       </Box>
