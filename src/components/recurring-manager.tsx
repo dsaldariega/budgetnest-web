@@ -88,7 +88,10 @@ export function RecurringManager() {
       const entries = buildRecurringGenerationPreview(rules, throughDate).map(({ rule, dates }) => ({
         rule,
         dates,
-        manualMatchDates: dates.filter(date => hasMatchingManualRecurringTransaction(rule, date, transactions)),
+        manualMatchDates: dates.filter(date => {
+          const sourceRule = rules.find(candidate => candidate.id === rule.id);
+          return sourceRule ? hasMatchingManualRecurringTransaction(sourceRule, date, transactions) : false;
+        }),
       }));
       return { entries, error: "" };
     } catch (e) {
