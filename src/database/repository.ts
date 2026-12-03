@@ -254,6 +254,9 @@ export async function saveLocalRecurringRule(input: RecurringRuleInput) {
     input.id ? db.recurring_rules.get(input.id) : Promise.resolve(undefined),
   ]);
   if (!account || account.deletedAt || account.is_archived) throw new Error("Choose an active account.");
+  if (!input.category_id.trim()) throw new Error("Choose a category.");
+  const category = await db.categories.get(input.category_id);
+  if (!category || category.deletedAt || category.type !== input.type) throw new Error("Choose a valid category for this recurring item.");
   if (existing?.deletedAt) throw new Error("Recurring schedule was deleted.");
   const hasGenerated = existing ? (await db.transactions.toArray()).some(transaction => transaction.recurring_rule_id === existing.id) : false;
   const nextDate = existing && hasGenerated ? existing.next_occurrence_date : input.start_date;
