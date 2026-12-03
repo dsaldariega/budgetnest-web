@@ -1,6 +1,6 @@
 import { strict as assert } from "node:assert";
 import test from "node:test";
-import { advanceRecurringDateFromAnchor, buildRecurringGenerationPreview, getDueRecurringDates } from "../recurring";
+import { advanceRecurringDateFromAnchor, buildRecurringGenerationPreview, getDueRecurringDates, hasMatchingManualRecurringTransaction } from "../recurring";
 
 test("monthly recurring dates remain anchored and clamp month ends", () => {
   assert.equal(advanceRecurringDateFromAnchor("2026-01-31", 1, "monthly"), "2026-02-28");
@@ -61,4 +61,31 @@ test("generation preview surfaces invalid schedule dates", () => {
   assert.throws(() => buildRecurringGenerationPreview([{
     id: "invalid", name: "Invalid", is_active: true, start_date: "2026-02-30", next_occurrence_date: "2026-02-30", frequency: "monthly", interval_count: 1, end_date: null,
   }], "2026-03-31"), /valid date/i);
+});
+
+
+test("manual income and expense transactions match only exact recurring occurrences", () => {
+  for (const type of ["income", "expense"] as const) {
+    const rule = { type, amount: 25000, account_id: "account-1", category_id: type === "income" ? "Salary" : "Bills & utilities" };
+    const manual = {
+      id: "manual-1", account_id: "account-1", transaction_type: type,
+      amount: 25000, category: rule.category_id, transaction_date: "2026-12-03",
+    };
+    assert.equal(hasMatchingManualRecurringTransaction(rule, "2026-12-03", [manual]), true);
+    assert.equal(hasMatchingManualRecurringTransaction(rule, "2026-12-04", [manual]), false);
+    assert.equal(hasMatchingManualRecurringTransaction({ ...rule, amount: 25001 }, "2026-12-03", [manual]), false);
+    assert.equal(hasMatchingManualRecurringTransaction({ ...rule, account_id: "account-2" }, "2026-12-03", [manual]), false);
+    assert.equal(hasMatchingManualRecurringTransaction({ ...rule, category_id: "Other" }, "2026-12-03", [manual]), false);
+    assert.equal(hasMatchingManualRecurringTransaction({ ...rule, type: type === "income" ? "expense" : "income" }, "2026-12-03", [manual]), false);
+  }
+});
+
+test("recurring matching ignores deleted, generated, linked, and transfer transactions", () => {
+  const rule = { type: "income" as const, amount: 25000, account_id: "account-1", category_id: "Salary" };
+  const base = { id: "manual-1", account_id: "account-1", transaction_type: "income" as const, amount: 25000, category: "Salary", transaction_date: "2026-12-03" };
+  assert.equal(hasMatchingManualRecurringTransaction(rule, "2026-12-03", [{ ...base, deletedAt: "2026-12-04" }]), false);
+  assert.equal(hasMatchingManualRecurringTransaction(rule, "2026-12-03", [{ ...base, recurring_rule_id: "rule-1" }]), false);
+  assert.equal(hasMatchingManualRecurringTransaction(rule, "2026-12-03", [{ ...base, id: "subscription-payment-1" }]), false);
+  assert.equal(hasMatchingManualRecurringTransaction(rule, "2026-12-03", [{ ...base, transaction_type: "transfer" }]), false);
+  assert.equal(hasMatchingManualRecurringTransaction(rule, "2026-12-03", [{ ...base, transfer_group_id: "transfer-1" }]), false);
 });
