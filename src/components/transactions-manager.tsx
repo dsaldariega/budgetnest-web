@@ -1054,6 +1054,24 @@ export function TransactionsManager() {
               ? "This removes both matching entries from the source and destination accounts."
               : "This transaction will be permanently removed and the account balance will be recalculated."}
           </Typography>
+          {deleteTarget && (
+            <Box sx={{ mt: 2, p: 1.5, borderRadius: 1.25, bgcolor: "action.hover" }}>
+              <Typography variant="body2" fontWeight={700}>
+                {deleteTarget.description?.trim() || "Untitled transaction"}
+              </Typography>
+              <Typography variant="body2" color="text.secondary" sx={{ mt: 0.35 }}>
+                {new Date(deleteTarget.transaction_date).toLocaleDateString()} · {deleteTarget.account_name || "Account"}
+              </Typography>
+              <Typography variant="body1" fontWeight={700} sx={{ mt: 0.8 }}>
+                {deleteTarget.transaction_type === "income" ? "+" : deleteTarget.transaction_type === "expense" ? "-" : ""}
+                {formatCurrency(deleteTarget.amount, deleteTarget.currency)}
+              </Typography>
+            </Box>
+          )}
+          <Alert severity="warning" sx={{ mt: 2 }}>
+            Deleting financial records cannot be undone from the Transactions screen.
+            If you may need this record later, export a backup first.
+          </Alert>
         </DialogContent>
         <DialogActions sx={{ px: 3, pb: 2.5 }}>
           <Button
