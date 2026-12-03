@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { Alert, Box, Button, CircularProgress, Paper, Snackbar, Stack, Typography } from "@mui/material";
 import { Google, LinkOffRounded } from "@mui/icons-material";
 import { PortableGoogleDriveBackup } from "@/components/portable-google-drive-backup";
-import { clearGoogleDriveSession, setGoogleDriveSession, revokeGoogleDriveSession } from "@/sync/google-drive-session";
+import { setGoogleDriveSession, revokeGoogleDriveSession } from "@/sync/google-drive-session";
 
 declare global {
   interface Window {
@@ -47,8 +47,9 @@ export function GoogleDriveSyncManager() {
       client.current = window.google.accounts.oauth2.initTokenClient({
         client_id: CLIENT_ID,
         scope: "https://www.googleapis.com/auth/drive.file openid email",
-        callback: response => {
+        callback: async response => {
           if (response.error || !response.access_token) {
+            setConnecting(false);
             const message = response.error || "Google authorization failed. Please try connecting again.";
             setError(message);
             setToast({ severity: "error", message: `Failed to connect to Google Drive: ${message}` });
@@ -127,7 +128,14 @@ export function GoogleDriveSyncManager() {
       return;
     }
     setConnecting(true);
-    client.current.requestAccessToken();
+    try {
+      client.current.requestAccessToken();
+    } catch {
+      setConnecting(false);
+      const message = "Google authorization could not be started. Please try again.";
+      setError(message);
+      setToast({ severity: "error", message: `Failed to connect to Google Drive: ${message}` });
+    }
   }
 
   return (
@@ -144,9 +152,10 @@ export function GoogleDriveSyncManager() {
                 size="small"
                 color="inherit"
                 startIcon={<LinkOffRounded />}
-                disabled={disconnecting || connecting}\n                onClick={() => window.dispatchEvent(new Event(GOOGLE_DRIVE_DISCONNECT_EVENT))}
+                disabled={disconnecting || connecting}
+                onClick={() => window.dispatchEvent(new Event(GOOGLE_DRIVE_DISCONNECT_EVENT))}
               >
-                Disconnect
+                {disconnecting ? "Disconnecting…" : "Disconnect"}
               </Button>
             )}
           </Stack>
