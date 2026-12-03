@@ -590,13 +590,11 @@ export function TransactionsManager() {
       }).filter((message): message is string => Boolean(message));
       const existing = await listLocalTransactions();
       const existingIds = new Set(existing.map(row => row.id));
-      const signatures = new Set(existing.filter(row => !row.deletedAt).map(row =>
-        [row.account_id, row.transaction_type, row.amount, row.category ?? "", row.description ?? "", row.transaction_date, row.transfer_group_id ?? "", row.transfer_direction ?? ""].join("|")
-      ));
+      const signature = (row: TransactionCsvRow | (typeof existing)[number]) =>
+        [row.account_id, row.transaction_type, row.amount, row.category ?? "", row.description ?? "", row.transaction_date, row.transfer_direction ?? ""].join("|");
+      const signatures = new Set(existing.filter(row => !row.deletedAt).map(signature));
       const duplicateRows = parsed.rows.filter(row =>
-        existingIds.has(row.id) || signatures.has(
-          [row.account_id, row.transaction_type, row.amount, row.category ?? "", row.description ?? "", row.transaction_date, row.transfer_group_id ?? "", row.transfer_direction ?? ""].join("|")
-        )
+        existingIds.has(row.id) || signatures.has(signature(row))
       );
       const duplicateIds = new Set(duplicateRows.map(row => row.id));
       const duplicateTransferGroups = new Set(duplicateRows.filter(row => row.transfer_group_id).map(row => row.transfer_group_id));
