@@ -19,7 +19,20 @@ export async function createCompleteWebCanonicalSnapshot(deviceId:string,exporte
  return db.transaction("r", [db.accounts,db.categories,db.recurring_rules,db.transactions,db.budgets,db.goals,db.goal_contributions,db.loans,db.loanPayments,db.subscriptions,db.subscriptionPayments,db.activity,db.settings], async () => {
  const core=await createWebCanonicalSnapshot(stableDeviceId,["accounts","categories","transactions","budgets","savings_goals","goal_contributions"],exportedAt);
  const accounts=await db.accounts.toArray(),categories=await db.categories.toArray();
- core.collections.recurring_rules=(await db.recurring_rules.toArray()).map(r=>{const a=accountFor(accounts,r.account_id,`Recurring rule ${r.id}`);if(!categories.some(c=>c.id===r.category_id))throw new Error(`Recurring rule ${r.id} references a missing category.`);return{id:r.id,...stamp(r.createdAt,r.updatedAt,r.deletedAt),name:r.name,type:r.type,amountMinor:minor(r.amount,a.currency,`Recurring rule ${r.id}`),accountId:r.account_id,categoryId:r.category_id,frequency:r.frequency,intervalCount:r.interval_count,startDate:r.start_date,nextOccurrenceDate:r.next_occurrence_date,endDate:r.end_date,isActive:r.is_active,notes:r.notes,currencyCode:a.currency.toUpperCase()};});
+ const recurringRules=await db.recurring_rules.toArray();
+ const categoryIds=new Set(categories.map(category=>category.id));
+ const recoveredCategories:CanonicalRecord[]=[];
+ core.collections.recurring_rules=recurringRules.map(r=>{
+  const a=accountFor(accounts,r.account_id,`Recurring rule ${r.id}`);
+  if(!categoryIds.has(r.category_id)){
+   // Preserve legacy schedules whose category was removed outside the recurring editor.
+   // A clearly named placeholder keeps the backup restorable without mutating local data.
+   recoveredCategories.push({id:r.category_id,createdAt:r.createdAt,updatedAt:r.updatedAt,name:`Recovered category (${r.category_id.slice(0,8)})`,type:r.type,icon:null,color:null,isSystem:false,sourceName:"Recovered from a recurring rule with a missing category"});
+   categoryIds.add(r.category_id);
+  }
+  return{id:r.id,...stamp(r.createdAt,r.updatedAt,r.deletedAt),name:r.name,type:r.type,amountMinor:minor(r.amount,a.currency,`Recurring rule ${r.id}`),accountId:r.account_id,categoryId:r.category_id,frequency:r.frequency,intervalCount:r.interval_count,startDate:r.start_date,nextOccurrenceDate:r.next_occurrence_date,endDate:r.end_date,isActive:r.is_active,notes:r.notes,currencyCode:a.currency.toUpperCase()};
+ });
+ if(recoveredCategories.length)core.collections.categories=[...(core.collections.categories??[]),...recoveredCategories];
  const loans=await db.loans.toArray(),loanMap=new Map(loans.map(x=>[x.id,x]));
  core.collections.loans=loans.map(r=>{const a=accountFor(accounts,r.account_id,`Loan ${r.id}`);return{id:r.id,...stamp(r.createdAt,r.updatedAt,r.deletedAt),name:r.name,accountId:r.account_id,principalMinor:minor(r.principal_amount,a.currency,`Loan ${r.id} principal`),monthlyInterestRateBps:webMonthlyRateToBps(r.monthly_interest_rate),interestType:r.interest_type,termMonths:r.term_months,startDate:r.start_date,dueDate:r.due_date,status:r.status,category:r.category,notes:r.notes,currencyCode:a.currency.toUpperCase()};});
  core.collections.loan_payments=(await db.loanPayments.toArray()).map(r=>{const loan=loanMap.get(r.loan_id);if(!loan)throw new Error(`Loan payment ${r.id} references missing loan.`);const a=accountFor(accounts,loan.account_id,`Loan payment ${r.id}`);return{id:r.id,...stamp(r.createdAt,r.updatedAt,r.deletedAt),loanId:r.loan_id,amountMinor:minor(r.amount,a.currency,`Loan payment ${r.id}`),principalPaidMinor:minor(r.principal_paid,a.currency,`Loan payment ${r.id} principal`),interestPaidMinor:minor(r.interest_paid,a.currency,`Loan payment ${r.id} interest`),paymentDate:r.payment_date,notes:r.notes,allocationMethod:r.allocation_method,currencyCode:a.currency.toUpperCase()};});
