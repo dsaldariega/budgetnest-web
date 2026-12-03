@@ -1,9 +1,10 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Alert, Box, Button, Paper, Snackbar, Stack, Typography } from "@mui/material";
+import { Alert, Box, Button, CircularProgress, Paper, Snackbar, Stack, Typography } from "@mui/material";
 import { Google, LinkOffRounded } from "@mui/icons-material";
 import { PortableGoogleDriveBackup } from "@/components/portable-google-drive-backup";
+import { clearGoogleDriveSession, setGoogleDriveSession, revokeGoogleDriveSession } from "@/sync/google-drive-session";
 
 declare global {
   interface Window {
@@ -33,6 +34,8 @@ export function GoogleDriveSyncManager() {
   const [toast, setToast] = useState<{ severity: "success" | "error"; message: string } | null>(null);
   const [expiresAt, setExpiresAt] = useState<number | null>(null);
   const [expired, setExpired] = useState(false);
+  const [connecting, setConnecting] = useState(false);
+  const [disconnecting, setDisconnecting] = useState(false);
   const client = useRef<{ requestAccessToken(options?: { prompt?: string }): void } | null>(null);
 
   useEffect(() => {
@@ -43,7 +46,7 @@ export function GoogleDriveSyncManager() {
       if (!CLIENT_ID) return;
       client.current = window.google.accounts.oauth2.initTokenClient({
         client_id: CLIENT_ID,
-        scope: "https://www.googleapis.com/auth/drive.file",
+        scope: "https://www.googleapis.com/auth/drive.file openid email",
         callback: response => {
           if (response.error || !response.access_token) {
             const message = response.error || "Google authorization failed. Please try connecting again.";
@@ -51,12 +54,26 @@ export function GoogleDriveSyncManager() {
             setToast({ severity: "error", message: `Failed to connect to Google Drive: ${message}` });
             return;
           }
-          setToken(response.access_token);
-          setExpiresAt(Date.now() + (response.expires_in ?? 3600) * 1000);
-          setExpired(false);
-          setError("");
-          setToast({ severity: "success", message: "Connected to Google Drive successfully." });
-          window.dispatchEvent(new CustomEvent(GOOGLE_DRIVE_STATUS_EVENT, { detail: { connected: true } }));
+          try {
+            const profileResponse = await fetch("https://www.googleapis.com/oauth2/v3/userinfo", {
+              headers: { Authorization: `Bearer ${response.access_token}` },
+            });
+            if (!profileResponse.ok) throw new Error("Google connected, but the account email could not be retrieved.");
+            const profile = await profileResponse.json() as { email?: string };
+            const email = typeof profile.email === "string" ? profile.email : "";
+            setToken(response.access_token);
+            setGoogleDriveSession(response.access_token, email);
+            setExpiresAt(Date.now() + (response.expires_in ?? 3600) * 1000);
+            setExpired(false);
+            setError("");
+            setToast({ severity: "success", message: email ? `Connected to Google Drive as ${email}.` : "Connected to Google Drive successfully." });
+          } catch (cause) {
+            const message = cause instanceof Error ? cause.message : "Unable to verify the connected Google account.";
+            setError(message);
+            setToast({ severity: "error", message: `Failed to connect to Google Drive: ${message}` });
+          } finally {
+            setConnecting(false);
+          }
         },
       });
     };
@@ -82,16 +99,15 @@ export function GoogleDriveSyncManager() {
   }, [expiresAt]);
 
   useEffect(() => {
-    const disconnect = () => {
-      const activeToken = token;
-      if (activeToken && window.google?.accounts.oauth2) {
-        window.google.accounts.oauth2.revoke(activeToken, () => {});
-      }
+    const disconnect = async () => {
+      setDisconnecting(true);
+      await revokeGoogleDriveSession();
       setToken("");
       setExpiresAt(null);
       setExpired(false);
       setError("");
-      window.dispatchEvent(new CustomEvent(GOOGLE_DRIVE_STATUS_EVENT, { detail: { connected: false } }));
+      setToast({ severity: "success", message: "Google Drive disconnected successfully." });
+      setDisconnecting(false);
     };
     window.addEventListener(GOOGLE_DRIVE_DISCONNECT_EVENT, disconnect);
     return () => window.removeEventListener(GOOGLE_DRIVE_DISCONNECT_EVENT, disconnect);
@@ -110,6 +126,7 @@ export function GoogleDriveSyncManager() {
       setToast({ severity: "error", message: `Failed to connect to Google Drive: ${message}` });
       return;
     }
+    setConnecting(true);
     client.current.requestAccessToken();
   }
 
@@ -127,7 +144,7 @@ export function GoogleDriveSyncManager() {
                 size="small"
                 color="inherit"
                 startIcon={<LinkOffRounded />}
-                onClick={() => window.dispatchEvent(new Event(GOOGLE_DRIVE_DISCONNECT_EVENT))}
+                disabled={disconnecting || connecting}\n                onClick={() => window.dispatchEvent(new Event(GOOGLE_DRIVE_DISCONNECT_EVENT))}
               >
                 Disconnect
               </Button>
