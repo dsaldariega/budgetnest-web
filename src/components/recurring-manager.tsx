@@ -17,7 +17,7 @@ import {
 } from "@/database";
 import type { AccountRecord, RecurringRuleRecord } from "@/database";
 import type { RecurringFrequency } from "@/domain/recurring";
-import { getDueRecurringDates } from "@/domain/recurring";
+import { buildRecurringGenerationPreview } from "@/domain/recurring";
 
 const categories: Record<"income" | "expense", string[]> = {
   income: ["Salary", "Business", "Freelance", "Investment", "Gift", "Other income"],
@@ -84,27 +84,18 @@ export function RecurringManager() {
   const accountById = useMemo(() => new Map(accounts.map(account => [account.id, account] as const)), [accounts]);
   const activeRules = rules.filter(rule => rule.is_active);
   const generationPreview = useMemo(() => {
-    if (!throughDate) return { entries: [] as { rule: RecurringRuleRecord; dates: string[] }[], error: "" };
     try {
-      const entries = activeRules.map(rule => ({
-        rule,
-        dates: getDueRecurringDates({
-          startDate: rule.start_date,
-          nextOccurrenceDate: rule.next_occurrence_date,
-          throughDate,
-          frequency: rule.frequency as RecurringFrequency,
-          intervalCount: rule.interval_count,
-          endDate: rule.end_date,
-        }),
-      })).filter(entry => entry.dates.length > 0);
-      return { entries, error: "" };
+      return {
+        entries: buildRecurringGenerationPreview(rules, throughDate),
+        error: "",
+      };
     } catch (e) {
       return {
         entries: [] as { rule: RecurringRuleRecord; dates: string[] }[],
         error: e instanceof Error ? e.message : "Unable to preview recurring entries.",
       };
     }
-  }, [activeRules, throughDate]);
+  }, [rules, throughDate]);
   function openCreate() {
     const first = accounts[0];
     setEditing(null);
