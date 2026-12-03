@@ -28,6 +28,7 @@ export function GoogleDriveSyncManager() {
   const [ready, setReady] = useState(false);
   const [error, setError] = useState("");
   const [expiresAt, setExpiresAt] = useState<number | null>(null);
+  const [expired, setExpired] = useState(false);
   const client = useRef<{ requestAccessToken(options?: { prompt?: string }): void } | null>(null);
 
   useEffect(() => {
@@ -46,6 +47,7 @@ export function GoogleDriveSyncManager() {
           }
           setToken(response.access_token);
           setExpiresAt(Date.now() + (response.expires_in ?? 3600) * 1000);
+          setExpired(false);
           setError("");
         },
       });
@@ -61,6 +63,19 @@ export function GoogleDriveSyncManager() {
     return () => { active = false; script.remove(); };
   }, []);
 
+  useEffect(() => {
+    if (expiresAt === null) return;
+
+    const remaining = expiresAt - Date.now();
+    if (remaining <= 0) {
+      setExpired(true);
+      return;
+    }
+
+    const timeoutId = window.setTimeout(() => setExpired(true), remaining);
+    return () => window.clearTimeout(timeoutId);
+  }, [expiresAt]);
+
   function connect() {
     if (!CLIENT_ID) {
       setError("Configure NEXT_PUBLIC_GOOGLE_DRIVE_CLIENT_ID in the frontend environment first.");
@@ -72,8 +87,6 @@ export function GoogleDriveSyncManager() {
     }
     client.current.requestAccessToken();
   }
-
-  const expired = expiresAt !== null && Date.now() >= expiresAt;
 
   return (
     <Paper variant="outlined" sx={{ p: { xs: 2, sm: 3 }, borderRadius: 1.5 }}>
