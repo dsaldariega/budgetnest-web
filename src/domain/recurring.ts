@@ -89,3 +89,45 @@ export function buildRecurringGenerationPreview(
     }))
     .filter(entry => entry.dates.length > 0);
 }
+
+
+export interface RecurringMatchRule {
+  type: "income" | "expense";
+  amount: number;
+  account_id: string;
+  category_id: string;
+}
+
+export interface RecurringMatchTransaction {
+  id: string;
+  account_id: string;
+  transaction_type: "income" | "expense" | "transfer";
+  amount: number;
+  category: string | null;
+  transaction_date: string;
+  transfer_group_id?: string | null;
+  transfer_direction?: string | null;
+  recurring_rule_id?: string | null;
+  deletedAt?: string;
+}
+
+/** Match only a live, manually entered income/expense with the exact scheduled details. */
+export function hasMatchingManualRecurringTransaction(
+  rule: RecurringMatchRule,
+  occurrenceDate: string,
+  transactions: readonly RecurringMatchTransaction[],
+): boolean {
+  const linkedIdPrefixes = ["loan-", "loan-payment-", "subscription-payment-", "goal-contribution-", "recurring-"];
+  return transactions.some(transaction =>
+    !transaction.deletedAt &&
+    !transaction.recurring_rule_id &&
+    !linkedIdPrefixes.some(prefix => transaction.id.startsWith(prefix)) &&
+    !transaction.transfer_group_id &&
+    !transaction.transfer_direction &&
+    transaction.transaction_type === rule.type &&
+    transaction.account_id === rule.account_id &&
+    transaction.amount === rule.amount &&
+    transaction.category === rule.category_id &&
+    transaction.transaction_date === occurrenceDate
+  );
+}
