@@ -99,6 +99,22 @@ test("loan payment repository records an allocated payment and activity", async 
   assert.ok((await listLocalActivity()).some(item => item.action === "loan.payment_recorded"));
 });
 
+test("loan payment repository rejects zero amounts and invalid dates", async () => {
+  const loan = await saveLocalLoan({
+    user_id: "local", account_id: "account-1", category: "personal_cash", name: "Test loan",
+    principal_amount: 1000, monthly_interest_rate: 0, interest_type: "reducing_balance",
+    term_months: 12, start_date: "2026-01-01", due_date: "2027-01-01",
+    notes: null, status: "active",
+  });
+  await assert.rejects(() => saveLocalLoanPayment(loan.id, {
+    user_id: "local", amount: 0, payment_date: "2026-01-02", notes: null,
+  }), /greater than zero/i);
+  await assert.rejects(() => saveLocalLoanPayment(loan.id, {
+    user_id: "local", amount: 100, payment_date: "2026-02-30", notes: null,
+  }), /valid transaction date/i);
+  assert.equal((await getLocalDatabase().loanPayments.where("loan_id").equals(loan.id).toArray()).length, 0);
+});
+
 test("subscription payment creates a linked expense and deleting the latest payment reverses it", async () => {
   await saveLocalAccount({ id: "account-1", name: "Primary", account_type: "cash", currency: "PHP", opening_balance: 10000, is_archived: false }, false);
   const subscription = await saveLocalSubscription({
