@@ -107,7 +107,7 @@ test("subscription payment creates a linked expense and deleting the latest paym
     category: null, notes: null, is_active: true,
   });
   const payment = await saveLocalSubscriptionPayment(subscription.id, {
-    user_id: "local", amount: 100, paid_date: "2026-01-31", notes: null,
+    user_id: "local", amount: 100, paid_date: "2026-02-02", notes: null,
   });
   assert.equal((await getLocalDatabase().subscriptions.get(subscription.id))?.next_billing_date, "2026-02-28");
   const db = getLocalDatabase();
@@ -115,7 +115,9 @@ test("subscription payment creates a linked expense and deleting the latest paym
   assert.equal(linked?.transaction_type, "expense");
   assert.equal(linked?.account_id, "account-1");
   assert.equal(linked?.amount, 100);
-  assert.equal(linked?.transaction_date, "2026-01-31");
+  assert.equal(linked?.transaction_date, "2026-02-02");
+  assert.equal((await db.subscriptionPayments.get(payment.id))?.billing_date, "2026-01-31");
+  assert.equal((await db.subscriptionPayments.get(payment.id))?.paid_date, "2026-02-02");
   await removeLocalSubscriptionPayment(subscription.id, payment.id);
   assert.equal((await db.subscriptions.get(subscription.id))?.next_billing_date, "2026-01-31");
   assert.ok((await db.transactions.get("subscription-payment-" + payment.id))?.deletedAt);
