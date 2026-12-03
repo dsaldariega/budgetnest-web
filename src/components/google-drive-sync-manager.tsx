@@ -116,7 +116,10 @@ export function GoogleDriveSyncManager() {
   useEffect(() => {
     const disconnect = async () => {
       setDisconnecting(true);
-      await revokeGoogleDriveSession();
+      await Promise.all([
+        revokeGoogleDriveSession(),
+        new Promise<void>((resolve) => window.setTimeout(resolve, 650)),
+      ]);
       setToken("");
       setExpiresAt(null);
       setExpired(false);
