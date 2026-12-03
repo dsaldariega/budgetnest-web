@@ -32,6 +32,8 @@ import {
 } from "@mui/icons-material";
 import {
   AppBar,
+  Backdrop,
+  CircularProgress,
   Avatar,
   Badge,
   Box,
@@ -59,11 +61,11 @@ import {
 } from "@mui/material";
 import { useTheme } from "@mui/material/styles";
 import { useThemeMode } from "@/components/theme-provider";
+import { revokeGoogleDriveSession } from "@/sync/google-drive-session";
 
 const drawerWidth = 252;
 const WELCOME_DISMISSED_EVENT = "budgetnest:welcome-dismissed";
 const GOOGLE_DRIVE_STATUS_EVENT = "budgetnest:google-drive-status";
-const GOOGLE_DRIVE_DISCONNECT_EVENT = "budgetnest:google-drive-disconnect";
 function subscribeWelcomeDismissal(callback: () => void) {
   window.addEventListener(WELCOME_DISMISSED_EVENT, callback);
   return () => window.removeEventListener(WELCOME_DISMISSED_EVENT, callback);
@@ -198,19 +200,34 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [accountMenu, setAccountMenu] = useState<HTMLElement | null>(null);
   const [googleDriveConnected, setGoogleDriveConnected] = useState(false);
+  const [googleDriveEmail, setGoogleDriveEmail] = useState("");
+  const [googleDriveDisconnecting, setGoogleDriveDisconnecting] = useState(false);
   const [welcomeSlide, setWelcomeSlide] = useState(0);
 
   useEffect(() => {
     const handleGoogleDriveStatus = (event: Event) => {
-      const connected = (event as CustomEvent<{ connected?: boolean }>).detail?.connected;
-      setGoogleDriveConnected(connected === true);
+      const detail = (event as CustomEvent<{ connected?: boolean; email?: string }>).detail;
+      const connected = detail?.connected === true;
+      setGoogleDriveConnected(connected);
+      setGoogleDriveEmail(connected && typeof detail?.email === "string" ? detail.email : "");
     };
     window.addEventListener(GOOGLE_DRIVE_STATUS_EVENT, handleGoogleDriveStatus);
     return () => window.removeEventListener(GOOGLE_DRIVE_STATUS_EVENT, handleGoogleDriveStatus);
   }, []);
 
-  const accountFullName = "Guest";
-  const accountFirstName = "Guest";
+  const accountFullName = googleDriveEmail || "Local workspace";
+  const accountFirstName = googleDriveEmail || "Local workspace";
+  const disconnectGoogleDrive = async () => {
+    setAccountMenu(null);
+    setGoogleDriveDisconnecting(true);
+    try {
+      await revokeGoogleDriveSession();
+    } finally {
+      setGoogleDriveConnected(false);
+      setGoogleDriveEmail("");
+      setGoogleDriveDisconnecting(false);
+    }
+  };
 
   const sidebar = (
     <Box
@@ -404,6 +421,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         scrollbarGutter: "stable",
       }}
     >
+      <Backdrop open={googleDriveDisconnecting} sx={{ zIndex: (currentTheme) => currentTheme.zIndex.modal + 1, color: "#fff", flexDirection: "column", gap: 2 }}>
+        <CircularProgress color="inherit" />
+        <Typography fontWeight={600}>Disconnecting Google Drive…</Typography>
+      </Backdrop>
       <Box
         component="nav"
         sx={{ width: { lg: drawerWidth }, flexShrink: { lg: 0 } }}
@@ -641,7 +662,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   mr: 1,
                 }}
               >
-                {accountFullName[0]?.toUpperCase() ?? "G"}
+                {accountFullName[0]?.toUpperCase() ?? "L"}
               </Avatar>
               <Typography
                 variant="body2"
@@ -677,9 +698,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               }}
             >
               <Box sx={{ px: 1.75, py: 1.25, maxWidth: 280 }}>
-                <Typography variant="body2" fontWeight={700}>Guest workspace</Typography>
+                <Typography variant="body2" fontWeight={700} sx={{ overflowWrap: "anywhere" }}>{googleDriveEmail || "Local workspace"}</Typography>
                 <Typography variant="caption" color="text.secondary">
-                  Your financial data stays in this browser on this device.
+                  {googleDriveConnected ? "Google Drive account connected" : "Your financial data stays in this browser on this device."}
                 </Typography>
               </Box>
               <Divider sx={{ my: 0.5 }} />
@@ -690,8 +711,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               {googleDriveConnected ? [
                 <Divider key="google-drive-divider" sx={{ my: 0.5 }} />,
                 <MenuItem key="google-drive-disconnect" onClick={() => {
-                  setAccountMenu(null);
-                  window.dispatchEvent(new Event(GOOGLE_DRIVE_DISCONNECT_EVENT));
+                  void disconnectGoogleDrive();
                 }}>
                   <LogoutOutlined fontSize="small" sx={{ mr: 1, color: "text.secondary" }} />
                   Disconnect Google Drive
