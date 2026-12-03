@@ -917,105 +917,93 @@ export function TransactionsManager() {
           </Stack>
         </Paper>
       ) : (
-        <TableContainer
-          component={Paper}
-          variant="outlined"
-          sx={{ borderRadius: 1.5 }}
-        >
-          <Table size="medium">
-            <TableHead>
-              <TableRow>
-                <TableCell>Date</TableCell>
-                <TableCell>Details</TableCell>
-                <TableCell>Account</TableCell>
-                <TableCell>Type</TableCell>
-                <TableCell align="right">Amount</TableCell>
-                <TableCell align="right"> </TableCell>
-              </TableRow>
-            </TableHead>
-            <TableBody>
-              {filtered.map((t) => {
-                const account = accountById.get(t.account_id);
-                const isTransfer = t.transaction_type === "transfer";
-                const label = isTransfer
-                  ? t.transfer_direction === "out"
-                    ? "Transfer out"
-                    : "Transfer in"
-                  : t.transaction_type;
-                return (
-                  <TableRow key={t.id} hover>
-                    <TableCell sx={{ whiteSpace: "nowrap" }}>
-                      <Typography variant="body2">
-                        {dateLabel(t.transaction_date)}
-                      </Typography>
-                    </TableCell>
-                    <TableCell sx={{ minWidth: 150 }}>
-                      <Typography fontWeight={600} variant="body2">
-                        {t.category ??
-                          (isTransfer ? "Account transfer" : "Uncategorised")}
-                      </Typography>
-                      {t.description && (
-                        <Typography variant="caption" color="text.secondary">
-                          {t.description}
+        <>
+          <Box sx={{ display: { xs: "grid", sm: "none" }, gap: 1.25 }}>
+            {filtered.map((t) => {
+              const account = accountById.get(t.account_id);
+              const isTransfer = t.transaction_type === "transfer";
+              const isIncoming = t.transaction_type === "income" || (isTransfer && t.transfer_direction === "in");
+              const label = isTransfer ? (t.transfer_direction === "out" ? "Transfer out" : "Transfer in") : t.transaction_type;
+              return (
+                <Paper key={t.id} variant="outlined" sx={{ p: 1.75, borderRadius: 1.5, minWidth: 0 }}>
+                  <Stack spacing={1.25}>
+                    <Stack direction="row" alignItems="flex-start" justifyContent="space-between" spacing={1}>
+                      <Box sx={{ minWidth: 0, flex: 1 }}>
+                        <Typography variant="body2" fontWeight={700}>
+                          {t.category ?? (isTransfer ? "Account transfer" : "Uncategorised")}
                         </Typography>
-                      )}
-                    </TableCell>
-                    <TableCell>
-                      <Typography variant="body2">
-                        {account?.name ?? "Unknown account"}
-                      </Typography>
-                    </TableCell>
-                    <TableCell>
-                      <Chip
-                        size="small"
-                        label={label}
-                        color={
-                          t.transaction_type === "income"
-                            ? "success"
-                            : t.transaction_type === "expense"
-                              ? "error"
-                              : "default"
-                        }
-                        variant="outlined"
-                      />
-                    </TableCell>
-                    <TableCell align="right">
-                      <Typography
-                        variant="body2"
-                        fontWeight={600}
-                        color={
-                          t.transaction_type === "income" ||
-                          (isTransfer && t.transfer_direction === "in")
-                            ? "success.main"
-                            : isTransfer
-                              ? "text.primary"
-                              : "error.main"
-                        }
-                      >
-                        {t.transaction_type === "income" ||
-                        (isTransfer && t.transfer_direction === "in")
-                          ? "+"
-                          : "−"}
-                        {money(Number(t.amount), account?.currency ?? "PHP")}
-                      </Typography>
-                    </TableCell>
-                    <TableCell align="right">
-                      <IconButton
-                        size="small"
-                        aria-label="Transaction actions"
-                        onClick={(e) =>
-                          setMenu({ element: e.currentTarget, transaction: t })
-                        }
-                      >
+                        {t.description && (
+                          <Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 0.25, overflowWrap: "anywhere" }}>
+                            {t.description}
+                          </Typography>
+                        )}
+                      </Box>
+                      <IconButton size="small" aria-label="Transaction actions" onClick={(e) => setMenu({ element: e.currentTarget, transaction: t })} sx={{ mt: -0.75, mr: -0.75, flexShrink: 0 }}>
                         <MoreHorizRounded />
                       </IconButton>
-                    </TableCell>
-                  </TableRow>
-                );
-              })}
-            </TableBody>
-          </Table>
-        </TableContainer>
+                    </Stack>
+                    <Stack direction="row" alignItems="center" justifyContent="space-between" spacing={1}>
+                      <Chip size="small" label={label} color={t.transaction_type === "income" ? "success" : t.transaction_type === "expense" ? "error" : "default"} variant="outlined" />
+                      <Typography variant="subtitle1" fontWeight={700} color={isIncoming ? "success.main" : isTransfer ? "text.primary" : "error.main"} sx={{ textAlign: "right", overflowWrap: "anywhere" }}>
+                        {isIncoming ? "+" : "−"}{money(Number(t.amount), account?.currency ?? "PHP")}
+                      </Typography>
+                    </Stack>
+                    <Stack direction="row" justifyContent="space-between" spacing={1} sx={{ pt: 1, borderTop: 1, borderColor: "divider" }}>
+                      <Typography variant="caption" color="text.secondary">{dateLabel(t.transaction_date)}</Typography>
+                      <Typography variant="caption" color="text.secondary" sx={{ textAlign: "right", overflowWrap: "anywhere" }}>
+                        {account?.name ?? "Unknown account"}
+                      </Typography>
+                    </Stack>
+                  </Stack>
+                </Paper>
+              );
+            })}
+          </Box>
+          <TableContainer component={Paper} variant="outlined" sx={{ borderRadius: 1.5, display: { xs: "none", sm: "block" } }}>
+            <Table size="medium">
+              <TableHead>
+                <TableRow>
+                  <TableCell>Date</TableCell>
+                  <TableCell>Details</TableCell>
+                  <TableCell>Account</TableCell>
+                  <TableCell>Type</TableCell>
+                  <TableCell align="right">Amount</TableCell>
+                  <TableCell align="right"> </TableCell>
+                </TableRow>
+              </TableHead>
+              <TableBody>
+                {filtered.map((t) => {
+                  const account = accountById.get(t.account_id);
+                  const isTransfer = t.transaction_type === "transfer";
+                  const label = isTransfer ? (t.transfer_direction === "out" ? "Transfer out" : "Transfer in") : t.transaction_type;
+                  return (
+                    <TableRow key={t.id} hover>
+                      <TableCell sx={{ whiteSpace: "nowrap" }}><Typography variant="body2">{dateLabel(t.transaction_date)}</Typography></TableCell>
+                      <TableCell sx={{ minWidth: 150 }}>
+                        <Typography fontWeight={600} variant="body2">{t.category ?? (isTransfer ? "Account transfer" : "Uncategorised")}</Typography>
+                        {t.description && <Typography variant="caption" color="text.secondary">{t.description}</Typography>}
+                      </TableCell>
+                      <TableCell><Typography variant="body2">{account?.name ?? "Unknown account"}</Typography></TableCell>
+                      <TableCell>
+                        <Chip size="small" label={label} color={t.transaction_type === "income" ? "success" : t.transaction_type === "expense" ? "error" : "default"} variant="outlined" />
+                      </TableCell>
+                      <TableCell align="right">
+                        <Typography variant="body2" fontWeight={600} color={t.transaction_type === "income" || (isTransfer && t.transfer_direction === "in") ? "success.main" : isTransfer ? "text.primary" : "error.main"}>
+                          {t.transaction_type === "income" || (isTransfer && t.transfer_direction === "in") ? "+" : "−"}{money(Number(t.amount), account?.currency ?? "PHP")}
+                        </Typography>
+                      </TableCell>
+                      <TableCell align="right">
+                        <IconButton size="small" aria-label="Transaction actions" onClick={(e) => setMenu({ element: e.currentTarget, transaction: t })}>
+                          <MoreHorizRounded />
+                        </IconButton>
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
+              </TableBody>
+            </Table>
+          </TableContainer>
+        </>
       )}
       <Menu
         anchorEl={menu?.element ?? null}
@@ -1068,14 +1056,24 @@ export function TransactionsManager() {
           {deleteTarget && (
             <Box sx={{ mt: 2, p: 1.5, borderRadius: 1.25, bgcolor: "action.hover" }}>
               <Typography variant="body2" fontWeight={700}>
-                {deleteTarget.description?.trim() || "Untitled transaction"}
+                {deleteTarget.category ?? (deleteTarget.transaction_type === "transfer" ? "Account transfer" : "Uncategorised")}
               </Typography>
+              {deleteTarget.description?.trim() && (
+                <Typography variant="body2" color="text.secondary" sx={{ mt: 0.35 }}>
+                  {deleteTarget.description.trim()}
+                </Typography>
+              )}
               <Typography variant="body2" color="text.secondary" sx={{ mt: 0.35 }}>
-                {new Date(deleteTarget.transaction_date).toLocaleDateString()} · {deleteTarget.account_name || "Account"}
+                {dateLabel(deleteTarget.transaction_date)} · {accountById.get(deleteTarget.account_id)?.name ?? "Unknown account"}
               </Typography>
-              <Typography variant="body1" fontWeight={700} sx={{ mt: 0.8 }}>
-                {deleteTarget.transaction_type === "income" ? "+" : deleteTarget.transaction_type === "expense" ? "-" : ""}
-                {formatCurrency(deleteTarget.amount, deleteTarget.currency)}
+              <Typography
+                variant="body1"
+                fontWeight={700}
+                sx={{ mt: 0.8 }}
+                color={deleteTarget.transaction_type === "income" || (deleteTarget.transaction_type === "transfer" && deleteTarget.transfer_direction === "in") ? "success.main" : deleteTarget.transaction_type === "expense" ? "error.main" : "text.primary"}
+              >
+                {deleteTarget.transaction_type === "income" || (deleteTarget.transaction_type === "transfer" && deleteTarget.transfer_direction === "in") ? "+" : deleteTarget.transaction_type === "expense" || (deleteTarget.transaction_type === "transfer" && deleteTarget.transfer_direction === "out") ? "−" : ""}
+                {money(Number(deleteTarget.amount), accountById.get(deleteTarget.account_id)?.currency ?? "PHP")}
               </Typography>
             </Box>
           )}
