@@ -19,11 +19,22 @@ test("canonical restore round-trips representative web data", async () => {
   const snapshot=await createCompleteWebCanonicalSnapshot("test-device",now);
   await closeLocalDatabase();
   await Dexie.delete("BudgetNest");
+  const fresh = getLocalDatabase();
+  await fresh.settings.bulkPut([
+    { id:"syncDeviceId",key:"syncDeviceId",value:"new-device",createdAt:now,updatedAt:now },
+    { id:"syncBaseline",key:"syncBaseline",value:{ stale:true },createdAt:now,updatedAt:now },
+  ]);
+  await fresh.syncChanges.put({ id:"change-1",changeId:"change-1",entityType:"transaction",entityId:"old",operation:"upsert",syncedAt:null,updatedAt:now });
+  await fresh.syncConflicts.put({ id:"conflict-1",conflictId:"transaction:old",entityType:"transaction",entityId:"old",status:"pending",updatedAt:now });
   await restoreCompleteWebCanonicalSnapshot(snapshot);
   const restored=getLocalDatabase();
   assert.equal((await restored.accounts.get("a1"))?.name,"Cash");
   assert.equal((await restored.transactions.get("t1"))?.amount,25.5);
   assert.equal((await restored.goals.get("g1"))?.current_amount,250);
+  assert.equal((await restored.settings.get("syncDeviceId"))?.value,"new-device");
+  assert.equal(await restored.settings.get("syncBaseline"),undefined);
+  assert.equal(await restored.syncChanges.count(),0);
+  assert.equal(await restored.syncConflicts.count(),0);
   await closeLocalDatabase();
   await Dexie.delete("BudgetNest");
 });

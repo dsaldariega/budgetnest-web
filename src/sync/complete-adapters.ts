@@ -16,6 +16,7 @@ export async function createCompleteWebCanonicalSnapshot(deviceId:string,exporte
  if(stableDeviceId!==existingDevice?.value){
   await db.settings.put({id:"syncDeviceId",key:"syncDeviceId",value:stableDeviceId,createdAt:exportedAt,updatedAt:exportedAt});
  }
+ return db.transaction("r", [db.accounts,db.categories,db.recurring_rules,db.transactions,db.budgets,db.goals,db.goal_contributions,db.loans,db.loanPayments,db.subscriptions,db.subscriptionPayments,db.activity,db.settings], async () => {
  const core=await createWebCanonicalSnapshot(stableDeviceId,["accounts","categories","transactions","budgets","savings_goals","goal_contributions"],exportedAt);
  const accounts=await db.accounts.toArray(),categories=await db.categories.toArray();
  core.collections.recurring_rules=(await db.recurring_rules.toArray()).map(r=>{const a=accountFor(accounts,r.account_id,`Recurring rule ${r.id}`);if(!categories.some(c=>c.id===r.category_id))throw new Error(`Recurring rule ${r.id} references a missing category.`);return{id:r.id,...stamp(r.createdAt,r.updatedAt,r.deletedAt),name:r.name,type:r.type,amountMinor:minor(r.amount,a.currency,`Recurring rule ${r.id}`),accountId:r.account_id,categoryId:r.category_id,frequency:r.frequency,intervalCount:r.interval_count,startDate:r.start_date,nextOccurrenceDate:r.next_occurrence_date,endDate:r.end_date,isActive:r.is_active,notes:r.notes,currencyCode:a.currency.toUpperCase()};});
@@ -27,5 +28,6 @@ export async function createCompleteWebCanonicalSnapshot(deviceId:string,exporte
  core.collections.subscription_payments=(await db.subscriptionPayments.toArray()).map(r=>{const sub=subMap.get(r.subscription_id);if(!sub)throw new Error(`Subscription payment ${r.id} references missing subscription.`);const a=accountFor(accounts,sub.account_id,`Subscription payment ${r.id}`);return{id:r.id,...stamp(r.createdAt,r.updatedAt,r.deletedAt),subscriptionId:r.subscription_id,amountMinor:minor(r.amount,a.currency,`Subscription payment ${r.id}`),billingDate:r.billing_date,paidAt:r.paid_date,notes:r.notes,currencyCode:a.currency.toUpperCase()};});
  core.collections.activity_logs=(await db.activity.toArray()).map(r=>({id:r.id,...stamp(r.createdAt,r.updatedAt,r.deletedAt),action:r.action,entityType:r.entity_type,entityId:r.entity_id,details:details(r.details),occurredAt:r.created_at}));
  core.collections.app_settings=(await db.settings.toArray()).filter(r=>!["syncDeviceId","syncBaseline"].includes(r.key)).map(r=>({id:r.key,...stamp(r.createdAt,r.updatedAt,r.deletedAt),key:r.key,value:r.value}));
- validateCanonicalSnapshot(core);return core;
+ validateCanonicalSnapshot(core);return core
+ });
 }
