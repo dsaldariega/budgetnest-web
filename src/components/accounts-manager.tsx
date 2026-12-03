@@ -277,14 +277,8 @@ export function AccountsManager() {
   }, [loadAccounts]);
 
   useEffect(() => {
+    if (!deleteTarget) return;
     let active = true;
-    if (!deleteTarget) {
-      setDeleteImpact(null);
-      setDeleteImpactLoading(false);
-      return;
-    }
-    setDeleteImpact(null);
-    setDeleteImpactLoading(true);
     void getLocalAccountDeleteImpact(deleteTarget.id)
       .then((impact) => { if (active) setDeleteImpact(impact); })
       .catch(() => { if (active) setDeleteImpact(null); })
@@ -702,7 +696,10 @@ export function AccountsManager() {
         <MenuItem
           sx={{ color: "error.main" }}
           onClick={() => {
-            setDeleteTarget(activeMenu?.account ?? null);
+            const target = activeMenu?.account ?? null;
+            setDeleteImpact(null);
+            setDeleteImpactLoading(Boolean(target));
+            setDeleteTarget(target);
             setActiveMenu(null);
           }}
         >
