@@ -48,6 +48,7 @@ const actionLabels: Record<string, string> = {
   "transaction.created": "Added a transaction",
   "transaction.updated": "Updated a transaction",
   "transaction.deleted": "Deleted a transaction",
+  "transaction.transfer_created": "Transferred money between accounts",
   "budget.created": "Created a budget",
   "budget.updated": "Updated a budget",
   "budget.deleted": "Deleted a budget",
@@ -55,12 +56,16 @@ const actionLabels: Record<string, string> = {
   "goal.updated": "Updated a savings goal",
   "goal.status_updated": "Changed a savings goal status",
   "goal.deleted": "Deleted a savings goal",
+  "goal.contribution_recorded": "Added a savings contribution",
+  "goal.contribution_deleted": "Deleted a savings contribution",
   "loan.created": "Created a loan",
   "loan.updated": "Updated a loan",
   "loan.deleted": "Deleted a loan",
   "loan.status_updated": "Changed a loan status",
   "loan.payment_recorded": "Recorded a loan payment",
   "loan.payment_deleted": "Deleted a loan payment",
+  "recurring.deleted": "Deleted a recurring schedule",
+  "recurring.entries_generated": "Generated recurring entries",
   "subscription.created": "Created a subscription",
   "subscription.updated": "Updated a subscription",
   "subscription.deleted": "Deleted a subscription",
@@ -242,6 +247,7 @@ export function ActivityManager() {
             "goal",
             "loan",
             "subscription",
+            "recurring",
           ].map((value) => (
             <MenuItem key={value} value={value}>
               {titleCase(value)}
