@@ -135,56 +135,64 @@ export function PortableGoogleDriveBackup({ token }: { token: string }) {
       {status && <Alert severity="success">{status}</Alert>}
 
       <Box>
-        <Typography variant="subtitle1" fontWeight={700} sx={{ mb: 1 }}>Back up your data</Typography>
-        <Button
-          variant="contained"
-          startIcon={busy ? <CircularProgress size={16} color="inherit" /> : <CloudUploadRounded />}
-          onClick={() => void saveToDrive()}
-          disabled={busy || !folder}
-        >
-          {busy ? "Saving backup…" : "Save to Google Drive"}
-        </Button>
-      </Box>
-
-      <Box>
-        <Typography variant="subtitle1" fontWeight={700} sx={{ mb: 1 }}>Restore your data</Typography>
         <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
-          {files.length ? "Choose the backup you want to import." : "No BudgetNest backups found in your Google Drive folder yet."}
+          {files.length ? "Select a backup below, then choose an action." : "Create your first backup or connect later to import one."}
         </Typography>
-        <Stack spacing={1}>
-          {files.map(file => (
-            <Paper
-              key={file.id}
-              variant="outlined"
-              sx={{ p: 1.25, borderColor: selectedId === file.id ? "primary.main" : "divider" }}
-            >
-              <Button
-                color={selectedId === file.id ? "primary" : "inherit"}
-                variant="text"
-                onClick={() => setSelectedId(file.id)}
-                sx={{ justifyContent: "flex-start", textTransform: "none", width: "100%", minWidth: 0 }}
+        {files.length > 0 && (
+          <Stack spacing={1} sx={{ mb: 1.5 }}>
+            {files.map(file => (
+              <Paper
+                key={file.id}
+                variant="outlined"
+                sx={{ p: 1.25, borderColor: selectedId === file.id ? "primary.main" : "divider" }}
               >
-                <Stack alignItems="flex-start" sx={{ minWidth: 0 }}>
-                  <Typography variant="body2" fontWeight={600} sx={{ overflowWrap: "anywhere" }}>{file.name}</Typography>
-                  <Typography variant="caption" color="text.secondary">
-                    {file.modifiedTime ? new Date(file.modifiedTime).toLocaleString() : "Date unavailable"}
-                  </Typography>
-                </Stack>
-              </Button>
-            </Paper>
-          ))}
-        </Stack>
-        <Stack direction="row" spacing={1} flexWrap="wrap" sx={{ mt: 1 }}>
+                <Button
+                  color={selectedId === file.id ? "primary" : "inherit"}
+                  variant="text"
+                  onClick={() => setSelectedId(file.id)}
+                  sx={{ justifyContent: "flex-start", textTransform: "none", width: "100%", minWidth: 0 }}
+                >
+                  <Stack alignItems="flex-start" sx={{ minWidth: 0 }}>
+                    <Typography variant="body2" fontWeight={600} sx={{ overflowWrap: "anywhere" }}>{file.name}</Typography>
+                    <Typography variant="caption" color="text.secondary">
+                      {file.modifiedTime ? new Date(file.modifiedTime).toLocaleString() : "Date unavailable"}
+                    </Typography>
+                  </Stack>
+                </Button>
+              </Paper>
+            ))}
+          </Stack>
+        )}
+        <Stack direction="row" spacing={1} alignItems="center">
           <Button
+            fullWidth
+            variant="contained"
+            startIcon={busy ? <CircularProgress size={16} color="inherit" /> : <CloudUploadRounded />}
+            onClick={() => void saveToDrive()}
+            disabled={busy || !folder}
+            sx={{ minWidth: 0 }}
+          >
+            {busy ? "Working…" : "Back up"}
+          </Button>
+          <Button
+            fullWidth
             variant="outlined"
             startIcon={busy ? <CircularProgress size={16} /> : <CloudDownloadRounded />}
             onClick={() => void prepareImport()}
             disabled={busy || !selectedId}
+            sx={{ minWidth: 0 }}
           >
-            Import data from Google Drive
+            Restore
           </Button>
-          <Button variant="text" size="small" startIcon={<RefreshRounded />} onClick={() => void refreshBackups()} disabled={busy}>
-            Refresh
+          <Button
+            variant="text"
+            size="small"
+            aria-label="Refresh Google Drive backups"
+            onClick={() => void refreshBackups()}
+            disabled={busy}
+            sx={{ minWidth: 40, px: 1 }}
+          >
+            <RefreshRounded />
           </Button>
         </Stack>
       </Box>
