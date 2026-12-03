@@ -8,6 +8,8 @@ import {
   ArrowUpwardRounded,
   CompareArrowsRounded,
   DeleteOutlineRounded,
+  DownloadRounded,
+  UploadFileRounded,
   EditOutlined,
   FilterAltOffRounded,
   MoreHorizRounded,
@@ -46,6 +48,7 @@ import {
   Typography,
 } from "@mui/material";
 import { listLocalAccounts, listLocalTransactions, saveLocalTransaction, saveLocalTransfer, updateLocalTransaction, removeLocalTransaction } from "@/database";
+import { parseTransactionsCsv, serializeTransactionsCsv, type TransactionCsvRow } from "@/sync/transaction-csv";
 import { SuccessToast } from "@/components/success-toast";
 
 type TransactionType = "income" | "expense" | "transfer";
@@ -376,6 +379,12 @@ export function TransactionsManager() {
   const [typeFilter, setTypeFilter] = useState("all");
   const [accountFilter, setAccountFilter] = useState("all");
   const [monthFilter, setMonthFilter] = useState("all");
+  const [importOpen, setImportOpen] = useState(false);
+  const [importRows, setImportRows] = useState<TransactionCsvRow[]>([]);
+  const [importErrors, setImportErrors] = useState<string[]>([]);
+  const [importName, setImportName] = useState("");
+  const [importing, setImporting] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const loadController = useRef<AbortController | null>(null);
 
@@ -517,6 +526,131 @@ export function TransactionsManager() {
       setDeleteTarget(null);
     } finally {
       setSaving(false);
+    }
+  }
+
+  function exportTransactions() {
+    const visibleIds = new Set(filtered.map(item => item.id));
+    const selected = transactions.filter(item => visibleIds.has(item.id));
+    const transferGroups = new Set(selected.filter(item => item.transfer_group_id).map(item => item.transfer_group_id));
+    const exportRows = transactions.filter(item =>
+      visibleIds.has(item.id) || Boolean(item.transfer_group_id && transferGroups.has(item.transfer_group_id))
+    );
+    const csvRows: TransactionCsvRow[] = exportRows.map(item => ({
+      id: item.id,
+      account_id: item.account_id,
+      transaction_type: item.transaction_type,
+      amount: Number(item.amount),
+      category: item.category,
+      description: item.description,
+      transaction_date: item.transaction_date,
+      transfer_group_id: item.transfer_group_id,
+      transfer_direction: item.transfer_direction,
+    }));
+    const blob = new Blob([serializeTransactionsCsv(csvRows)], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = `budgetnest-transactions-${todayLocal()}.csv`;
+    anchor.click();
+    URL.revokeObjectURL(url);
+    setNotice(`Exported ${csvRows.length} transaction entries.`);
+  }
+
+  async function handleImportFile(event: React.ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+    try {
+      const parsed = parseTransactionsCsv(await file.text());
+      const activeAccountIds = new Set(accounts.filter(account => !account.is_archived).map(account => account.id));
+      const accountErrors = parsed.rows
+        .filter(row => !activeAccountIds.has(row.account_id))
+        .map(row => `Transaction ${row.id}: its account is missing or inactive on this device.`);
+      const grouped = new Map<string, TransactionCsvRow[]>();
+      parsed.rows.filter(row => row.transaction_type === "transfer").forEach(row => {
+        const group = row.transfer_group_id!;
+        grouped.set(group, [...(grouped.get(group) ?? []), row]);
+      });
+      const transferErrors = Array.from(grouped, ([group, rows]) => {
+        const outgoing = rows.filter(row => row.transfer_direction === "out");
+        const incoming = rows.filter(row => row.transfer_direction === "in");
+        const validPair = rows.length === 2 && outgoing.length === 1 && incoming.length === 1 &&
+          outgoing[0].amount === incoming[0].amount &&
+          outgoing[0].transaction_date === incoming[0].transaction_date &&
+          outgoing[0].account_id !== incoming[0].account_id;
+        return validPair ? null : `Transfer group ${group}: both matching entries must be present.`;
+      }).filter((message): message is string => Boolean(message));
+      const existing = await listLocalTransactions();
+      const existingIds = new Set(existing.map(row => row.id));
+      const signatures = new Set(existing.filter(row => !row.deletedAt).map(row =>
+        [row.account_id, row.transaction_type, row.amount, row.category ?? "", row.description ?? "", row.transaction_date, row.transfer_group_id ?? "", row.transfer_direction ?? ""].join("|")
+      ));
+      const duplicateRows = parsed.rows.filter(row =>
+        existingIds.has(row.id) || signatures.has(
+          [row.account_id, row.transaction_type, row.amount, row.category ?? "", row.description ?? "", row.transaction_date, row.transfer_group_id ?? "", row.transfer_direction ?? ""].join("|")
+        )
+      );
+      const duplicateIds = new Set(duplicateRows.map(row => row.id));
+      const duplicateTransferGroups = new Set(duplicateRows.filter(row => row.transfer_group_id).map(row => row.transfer_group_id));
+      const filteredRows = parsed.rows.filter(row => !duplicateIds.has(row.id) &&
+        !(row.transfer_group_id && duplicateTransferGroups.has(row.transfer_group_id)));
+      setImportRows(filteredRows);
+      setImportErrors([...parsed.errors, ...accountErrors, ...transferErrors]);
+      setImportName(file.name);
+      setImportOpen(true);
+    } catch (fileError) {
+      setError(fileError instanceof Error ? fileError.message : "Unable to read this CSV file.");
+    }
+  }
+
+  async function confirmImport() {
+    setImporting(true);
+    setError("");
+    try {
+      const transfers = new Map<string, TransactionCsvRow[]>();
+      const ordinary = importRows.filter(row => row.transaction_type !== "transfer");
+      importRows.filter(row => row.transaction_type === "transfer").forEach(row => {
+        const group = row.transfer_group_id!;
+        transfers.set(group, [...(transfers.get(group) ?? []), row]);
+      });
+      let imported = 0;
+      for (const row of ordinary) {
+        await saveLocalTransaction({
+          account_id: row.account_id,
+          transaction_type: row.transaction_type as "income" | "expense",
+          amount: row.amount,
+          category: row.category!,
+          description: row.description,
+          transaction_date: row.transaction_date,
+          transfer_group_id: null,
+          transfer_direction: null,
+        }, false);
+        imported += 1;
+      }
+      for (const rows of transfers.values()) {
+        const outgoing = rows.find(row => row.transfer_direction === "out")!;
+        const incoming = rows.find(row => row.transfer_direction === "in")!;
+        await saveLocalTransfer({
+          account_id: outgoing.account_id,
+          destinationAccountId: incoming.account_id,
+          transaction_type: "transfer",
+          amount: outgoing.amount,
+          category: null,
+          description: outgoing.description,
+          transaction_date: outgoing.transaction_date,
+        });
+        imported += 2;
+      }
+      setImportOpen(false);
+      setImportRows([]);
+      setImportErrors([]);
+      setNotice(`Imported ${imported} transaction entries.`);
+      await loadData();
+    } catch (importError) {
+      setError(importError instanceof Error ? importError.message : "Unable to import transactions.");
+    } finally {
+      setImporting(false);
     }
   }
 
@@ -744,6 +878,15 @@ export function TransactionsManager() {
           <Typography variant="body2" color="text.secondary">
             {filtered.length} records
           </Typography>
+          <Stack direction="row" spacing={1} sx={{ mt: 1 }}>
+            <Button size="small" variant="outlined" startIcon={<DownloadRounded />} onClick={exportTransactions} disabled={filtered.length === 0}>
+              Export CSV
+            </Button>
+            <Button size="small" variant="outlined" startIcon={<UploadFileRounded />} onClick={() => fileInputRef.current?.click()} disabled={loading || accounts.length === 0}>
+              Import CSV
+            </Button>
+            <input ref={fileInputRef} type="file" accept=".csv,text/csv" hidden onChange={handleImportFile} />
+          </Stack>
         </Box>
         <Stack
           direction={{ xs: "column", sm: "row" }}
@@ -1005,6 +1148,34 @@ export function TransactionsManager() {
           </TableContainer>
         </>
       )}
+      <Dialog open={importOpen} onClose={() => !importing && setImportOpen(false)} fullWidth maxWidth="sm">
+        <DialogTitle fontWeight={700}>Import BudgetNest CSV</DialogTitle>
+        <DialogContent>
+          <Stack spacing={1.5}>
+            <Typography variant="body2" color="text.secondary">{importName}</Typography>
+            <Alert severity="info">
+              Only BudgetNest transaction CSV exports are supported. Accounts must already exist on this device. Existing records and linked system transactions are not imported again.
+            </Alert>
+            <Stack direction="row" spacing={1}>
+              <Chip label={`${importRows.length} ready to import`} color="success" variant="outlined" />
+              {importErrors.length > 0 && <Chip label={`${importErrors.length} issues`} color="warning" variant="outlined" />}
+            </Stack>
+            {importErrors.length > 0 && (
+              <Alert severity="warning">
+                {importErrors.slice(0, 5).map((message, index) => <Typography key={index} variant="body2">{message}</Typography>)}
+                {importErrors.length > 5 && <Typography variant="caption">And {importErrors.length - 5} more issue(s).</Typography>}
+              </Alert>
+            )}
+            {importRows.length === 0 && <Alert severity="info">There are no new valid transactions to import.</Alert>}
+          </Stack>
+        </DialogContent>
+        <DialogActions sx={{ px: 3, pb: 2.5 }}>
+          <Button color="inherit" onClick={() => setImportOpen(false)} disabled={importing}>Cancel</Button>
+          <Button variant="contained" onClick={() => void confirmImport()} disabled={importing || importRows.length === 0}>
+            {importing ? <CircularProgress size={18} color="inherit" /> : `Import ${importRows.length} entries`}
+          </Button>
+        </DialogActions>
+      </Dialog>
       <Menu
         anchorEl={menu?.element ?? null}
         open={Boolean(menu)}
