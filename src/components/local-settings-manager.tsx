@@ -134,9 +134,9 @@ export function LocalSettingsManager() {
       const parsed = JSON.parse(await file.text()) as unknown;
       validateCanonicalSnapshot(parsed);
       await restoreCompleteWebCanonicalSnapshot(parsed);
-      setNotice("Complete BudgetNest backup imported successfully. Refreshing the page…");
-      setToast({ severity: "success", message: "Backup restored successfully. Refreshing…" });
-      window.setTimeout(() => window.location.reload(), 250);
+      window.dispatchEvent(new Event("budgetnest:data-changed"));
+      setNotice("Complete BudgetNest backup imported successfully.");
+      setToast({ severity: "success", message: "Backup restored successfully." });
     } catch (cause) {
       const message = cause instanceof Error ? cause.message : "Unable to import the BudgetNest backup.";
       setError(message);
