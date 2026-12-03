@@ -567,19 +567,26 @@ export function TransactionsManager() {
       const accountErrors = parsed.rows
         .filter(row => !activeAccountIds.has(row.account_id))
         .map(row => `Transaction ${row.id}: its account is missing or inactive on this device.`);
+      const unavailableAccountIds = new Set(parsed.rows.filter(row => !activeAccountIds.has(row.account_id)).map(row => row.id));
       const grouped = new Map<string, TransactionCsvRow[]>();
       parsed.rows.filter(row => row.transaction_type === "transfer").forEach(row => {
         const group = row.transfer_group_id!;
         grouped.set(group, [...(grouped.get(group) ?? []), row]);
       });
+      const invalidTransferGroups = new Set<string>();
       const transferErrors = Array.from(grouped, ([group, rows]) => {
         const outgoing = rows.filter(row => row.transfer_direction === "out");
         const incoming = rows.filter(row => row.transfer_direction === "in");
+        const source = accounts.find(account => account.id === outgoing[0]?.account_id);
+        const destination = accounts.find(account => account.id === incoming[0]?.account_id);
         const validPair = rows.length === 2 && outgoing.length === 1 && incoming.length === 1 &&
           outgoing[0].amount === incoming[0].amount &&
           outgoing[0].transaction_date === incoming[0].transaction_date &&
-          outgoing[0].account_id !== incoming[0].account_id;
-        return validPair ? null : `Transfer group ${group}: both matching entries must be present.`;
+          outgoing[0].account_id !== incoming[0].account_id &&
+          source?.currency === destination?.currency &&
+          !source?.is_archived && !destination?.is_archived;
+        if (!validPair) invalidTransferGroups.add(group);
+        return validPair ? null : `Transfer group ${group}: both matching entries must be present and use active, same-currency accounts.`;
       }).filter((message): message is string => Boolean(message));
       const existing = await listLocalTransactions();
       const existingIds = new Set(existing.map(row => row.id));
@@ -593,8 +600,11 @@ export function TransactionsManager() {
       );
       const duplicateIds = new Set(duplicateRows.map(row => row.id));
       const duplicateTransferGroups = new Set(duplicateRows.filter(row => row.transfer_group_id).map(row => row.transfer_group_id));
-      const filteredRows = parsed.rows.filter(row => !duplicateIds.has(row.id) &&
-        !(row.transfer_group_id && duplicateTransferGroups.has(row.transfer_group_id)));
+      const filteredRows = parsed.rows.filter(row =>
+        !unavailableAccountIds.has(row.id) &&
+        !duplicateIds.has(row.id) &&
+        !(row.transfer_group_id && (duplicateTransferGroups.has(row.transfer_group_id) || invalidTransferGroups.has(row.transfer_group_id)))
+      );
       setImportRows(filteredRows);
       setImportErrors([...parsed.errors, ...accountErrors, ...transferErrors]);
       setImportName(file.name);
