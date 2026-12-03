@@ -3,9 +3,9 @@
 import { useCallback, useEffect, useState } from "react";
 import {
   Alert, Button, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle,
-  Box, Link, Paper, Stack, Typography,
+  Box, Paper, Stack, Typography,
 } from "@mui/material";
-import { CloudDownloadRounded, CloudUploadRounded, OpenInNewRounded, RefreshRounded } from "@mui/icons-material";
+import { CloudDownloadRounded, CloudUploadRounded, RefreshRounded } from "@mui/icons-material";
 import { createCompleteWebCanonicalSnapshot } from "@/sync/complete-adapters";
 import { restoreCompleteWebCanonicalSnapshot } from "@/sync/complete-import";
 import { createCanonicalBackupPreview, type CanonicalBackupPreview } from "@/sync/backup-preview";
@@ -127,17 +127,14 @@ export function PortableGoogleDriveBackup({ token }: { token: string }) {
   return (
     <Stack spacing={1.5} sx={{ width: "100%" }}>
       {folder && (
-        <Stack direction="row" alignItems="center" justifyContent="space-between" spacing={1}>
-          <Link href={`https://drive.google.com/drive/folders/${folder.id}`} target="_blank" rel="noopener noreferrer" underline="hover" sx={{ display: "inline-flex", alignItems: "center", gap: 0.5, minWidth: 0 }}>
-            Open BudgetNest folder <OpenInNewRounded fontSize="inherit" />
-          </Link>
+        <Stack direction="row" justifyContent="flex-end">
           <Button
             variant="text"
             size="small"
             aria-label="Refresh Google Drive backups"
             onClick={() => void refreshBackups()}
             disabled={busy}
-            sx={{ minWidth: 40, px: 1, flexShrink: 0 }}
+            sx={{ minWidth: 40, px: 1 }}
           >
             <RefreshRounded />
           </Button>

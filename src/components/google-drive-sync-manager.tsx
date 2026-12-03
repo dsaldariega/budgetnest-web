@@ -102,9 +102,6 @@ export function GoogleDriveSyncManager() {
         ) : (
           <>
             <Alert severity="success">Google Drive is connected for this session.</Alert>
-            <Button variant="text" size="small" onClick={connect} disabled={!ready} sx={{ alignSelf: "flex-start" }}>
-              Reconnect Google Drive
-            </Button>
             <PortableGoogleDriveBackup token={token} />
           </>
         )}
