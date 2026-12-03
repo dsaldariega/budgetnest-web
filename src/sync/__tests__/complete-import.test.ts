@@ -39,6 +39,35 @@ test("canonical restore round-trips representative web data", async () => {
   await Dexie.delete("BudgetNest");
 });
 
+test("complete backup preserves recurring rules with a missing category using a recovery placeholder", async () => {
+  Object.defineProperty(globalThis, "window", { value: { dispatchEvent() {} }, configurable: true });
+  await closeLocalDatabase();
+  await Dexie.delete("BudgetNest");
+  const db = getLocalDatabase();
+  const now = "2026-12-02T00:00:00.000Z";
+  await db.accounts.put({ id:"cash",name:"Cash",account_type:"cash",currency:"PHP",opening_balance:0,is_archived:false,createdAt:now,updatedAt:now });
+  await db.recurring_rules.put({
+    id:"7a10de13-f52b-4bdc-a523-f10fed72681f",name:"Monthly salary",type:"income",amount:1000,
+    account_id:"cash",category_id:"missing-category-id",frequency:"monthly",interval_count:1,
+    start_date:"2026-12-01",next_occurrence_date:"2027-01-01",end_date:null,is_active:true,
+    notes:null,createdAt:now,updatedAt:now,
+  });
+
+  const snapshot = await createCompleteWebCanonicalSnapshot("test-device",now);
+  const recovered = snapshot.collections.categories?.find(category => category.id === "missing-category-id");
+  assert.equal(recovered?.type,"income");
+  assert.match(String(recovered?.name),/^Recovered category/);
+
+  await closeLocalDatabase();
+  await Dexie.delete("BudgetNest");
+  await restoreCompleteWebCanonicalSnapshot(snapshot);
+  const restored = getLocalDatabase();
+  assert.equal((await restored.recurring_rules.get("7a10de13-f52b-4bdc-a523-f10fed72681f"))?.category_id,"missing-category-id");
+  assert.equal((await restored.categories.get("missing-category-id"))?.name,recovered?.name);
+  await closeLocalDatabase();
+  await Dexie.delete("BudgetNest");
+});
+
 test("canonical restore refuses to overwrite an occupied workspace", async () => {
   Object.defineProperty(globalThis, "window", { value: {}, configurable: true });
   await closeLocalDatabase();
