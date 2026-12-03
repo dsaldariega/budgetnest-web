@@ -231,7 +231,7 @@ export function LocalSettingsManager() {
             display: "grid",
             gridTemplateColumns: { xs: "1fr", md: "repeat(2, minmax(0, 1fr))" },
             gap: 2,
-            alignItems: "stretch",
+            alignItems: "start",
           }}>
             <Paper variant="outlined" sx={{ p: 2, minWidth: 0 }}>
               <Stack spacing={1.5} sx={{ height: "100%" }}>
