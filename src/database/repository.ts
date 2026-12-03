@@ -1,7 +1,7 @@
 import type { Table } from "dexie";
 import { getLocalDatabase, type AccountRecord, type LocalRecord, type TransactionRecord } from "./local-database";
 import { roundLoanMoney } from "@/domain/loan";
-import { advanceRecurringDateFromAnchor, compareDateOnly, getDueRecurringDates, type RecurringFrequency } from "@/domain/recurring";
+import { advanceRecurringDateFromAnchor, compareDateOnly, getDueRecurringDates, hasMatchingManualRecurringTransaction, type RecurringFrequency } from "@/domain/recurring";
 
 export type RecordInput<T extends LocalRecord> = Omit<T, "createdAt" | "updatedAt" | "deletedAt"> & Partial<Pick<T, "createdAt" | "updatedAt">>;
 
@@ -293,6 +293,7 @@ export async function generateLocalRecurringEntries(throughDate: string) {
     const rules = (await db.recurring_rules.toArray()).filter(rule => !rule.deletedAt && rule.is_active)
       .sort((a, b) => a.next_occurrence_date.localeCompare(b.next_occurrence_date));
     const now = timestamp();
+    const existingTransactions = await db.transactions.toArray();
     for (const rule of rules) {
       const dates = getDueRecurringDates({
         startDate: rule.start_date, nextOccurrenceDate: rule.next_occurrence_date,
@@ -311,7 +312,10 @@ export async function generateLocalRecurringEntries(throughDate: string) {
       for (const occurrenceDate of dates) {
         const id = "recurring-" + rule.id + "-" + occurrenceDate;
         const existing = await db.transactions.get(id);
-        if (existing) { skippedCount++; continue; }
+        if (existing || hasMatchingManualRecurringTransaction(rule, occurrenceDate, existingTransactions)) {
+          skippedCount++;
+          continue;
+        }
         await db.transactions.add({
           id, account_id: rule.account_id, transaction_type: rule.type,
           amount: rule.amount, category: rule.category_id, description: rule.name,

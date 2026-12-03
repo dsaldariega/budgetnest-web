@@ -17,7 +17,7 @@ import {
 } from "@/database";
 import type { AccountRecord, RecurringRuleRecord } from "@/database";
 import type { RecurringFrequency } from "@/domain/recurring";
-import { buildRecurringGenerationPreview } from "@/domain/recurring";
+import { buildRecurringGenerationPreview, hasMatchingManualRecurringTransaction } from "@/domain/recurring";
 
 const categories: Record<"income" | "expense", string[]> = {
   income: ["Salary", "Business", "Freelance", "Investment", "Gift", "Other income"],
@@ -85,17 +85,19 @@ export function RecurringManager() {
   const activeRules = rules.filter(rule => rule.is_active);
   const generationPreview = useMemo(() => {
     try {
-      return {
-        entries: buildRecurringGenerationPreview(rules, throughDate),
-        error: "",
-      };
+      const entries = buildRecurringGenerationPreview(rules, throughDate).map(({ rule, dates }) => ({
+        rule,
+        dates,
+        manualMatchDates: dates.filter(date => hasMatchingManualRecurringTransaction(rule, date, transactions)),
+      }));
+      return { entries, error: "" };
     } catch (e) {
       return {
-        entries: [] as { rule: RecurringRuleRecord; dates: string[] }[],
+        entries: [] as { rule: RecurringRuleRecord; dates: string[]; manualMatchDates: string[] }[],
         error: e instanceof Error ? e.message : "Unable to preview recurring entries.",
       };
     }
-  }, [rules, throughDate]);
+  }, [rules, throughDate, transactions]);
   function openCreate() {
     const first = accounts[0];
     setEditing(null);
@@ -149,7 +151,7 @@ export function RecurringManager() {
     try {
       const result = await generateLocalRecurringEntries(throughDate);
       await load(); setGenerateOpen(false);
-      setNotice(result.generatedCount + " recurring transaction(s) generated; " + result.skippedCount + " duplicate(s) skipped.");
+      setNotice(result.generatedCount + " recurring transaction(s) generated; " + result.skippedCount + " existing or matching transaction(s) skipped.");
     } catch (e) { setError(e instanceof Error ? e.message : "Unable to generate recurring entries."); }
     finally { setGenerating(false); }
   }
@@ -247,23 +249,23 @@ export function RecurringManager() {
         <DialogTitle>Generate due entries?</DialogTitle>
         <DialogContent>
           <Stack spacing={2} sx={{ pt: 1 }}>
-            <Typography color="text.secondary" variant="body2">This creates all scheduled income and expenses due through the selected date. Existing occurrences will not be duplicated.</Typography>
+            <Typography color="text.secondary" variant="body2">This creates scheduled income and expenses due through the selected date. A manual transaction is treated as already entered only when its account, type, amount, category, and date match exactly.</Typography>
             <TextField label="Generate through" type="date" value={throughDate} onChange={e => setThroughDate(e.target.value)} InputLabelProps={{ shrink: true }} fullWidth />
             {generationPreview.error ? (
               <Alert severity="error">{generationPreview.error}</Alert>
             ) : (
               <Box>
                 <Alert severity="info" sx={{ mb: 1.5 }}>
-                  Preview: {generationPreview.entries.reduce((total, entry) => total + entry.dates.length, 0)} transaction(s) across {generationPreview.entries.length} schedule(s).
-                  Existing occurrences are still protected from duplication.
+                  Preview: {generationPreview.entries.reduce((total, entry) => total + entry.dates.length - entry.manualMatchDates.length, 0)} transaction(s) to generate across {generationPreview.entries.length} schedule(s).
+                  {generationPreview.entries.reduce((total, entry) => total + entry.manualMatchDates.length, 0)} matching manual transaction(s) will be skipped.
                 </Alert>
                 {generationPreview.entries.length ? (
                   <Stack spacing={1} divider={<Divider flexItem />}>
-                    {generationPreview.entries.map(({ rule, dates }) => (
+                    {generationPreview.entries.map(({ rule, dates, manualMatchDates }) => (
                       <Box key={rule.id}>
                         <Stack direction="row" justifyContent="space-between" spacing={1}>
                           <Typography variant="body2" fontWeight={650}>{rule.name}</Typography>
-                          <Typography variant="body2" color="text.secondary">{dates.length} {dates.length === 1 ? "entry" : "entries"}</Typography>
+                          <Typography variant="body2" color="text.secondary">{dates.length - manualMatchDates.length} to generate · {manualMatchDates.length} already entered</Typography>
                         </Stack>
                         <Typography variant="caption" color="text.secondary">
                           {dates.map(date => new Date(date + "T00:00:00").toLocaleDateString("en-PH", { month: "short", day: "numeric", year: "numeric" })).join(" · ")}
