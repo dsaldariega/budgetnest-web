@@ -114,13 +114,13 @@ export function GoogleDriveSyncManager() {
   }
 
   return (
-    <Paper variant="outlined" sx={{ p: { xs: 2, sm: 3 }, borderRadius: 1.5 }}>
-      <Stack spacing={2}>
+    <Paper variant="outlined" sx={{ p: 2, borderRadius: 1.5, minWidth: 0 }}>
+      <Stack spacing={1.5}>
         <Box>
           <Stack direction="row" spacing={1.2} alignItems="center" justifyContent="space-between">
             <Stack direction="row" spacing={1.2} alignItems="center">
               <Google color="primary" />
-              <Typography variant="h6" fontWeight={700}>Google Drive</Typography>
+              <Typography variant="subtitle1" fontWeight={700}>Google Drive</Typography>
             </Stack>
             {token && !expired && (
               <Button
