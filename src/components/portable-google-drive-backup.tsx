@@ -165,10 +165,6 @@ export function PortableGoogleDriveBackup({ token }: { token: string }) {
         </Stack>
       </Box>
 
-      <Alert severity="warning">
-        Google Drive backups are ordinary, unencrypted JSON files. Anyone with access to them can read your financial records.
-      </Alert>
-
       <Dialog open={Boolean(pendingSnapshot && preview)} onClose={cancelImport} fullWidth maxWidth="sm">
         <DialogTitle>Review Google Drive backup</DialogTitle>
         <DialogContent dividers>
