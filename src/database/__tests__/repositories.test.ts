@@ -111,7 +111,7 @@ test("loan payment repository rejects zero amounts and invalid dates", async () 
   }), /greater than zero/i);
   await assert.rejects(() => saveLocalLoanPayment(loan.id, {
     user_id: "local", amount: 100, payment_date: "2026-02-30", notes: null,
-  }), /valid transaction date/i);
+  }), /valid payment date/i);
   assert.equal((await getLocalDatabase().loanPayments.where("loan_id").equals(loan.id).toArray()).length, 0);
 });
 
