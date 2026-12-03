@@ -24,8 +24,10 @@ export function assertTwoDecimalCurrency(currency:string):void{if(currencyExpone
 export function resolveWebTransactionCategory(row:TransactionRecord,categories:CategoryRecord[]):string|null{
  if(row.transaction_type==="transfer"||row.category===null||!row.category.trim())return null;
  const matches=categories.filter(c=>c.type===row.transaction_type&&c.name.trim().toLocaleLowerCase()===row.category!.trim().toLocaleLowerCase());
- if(matches.length!==1)throw new Error(matches.length===0?`Transaction category "${row.category}" has no matching category record.`:`Transaction category "${row.category}" is ambiguous; it must be resolved before sync.`);
- return matches[0].id;
+ if(matches.length>1)throw new Error(`Transaction category "${row.category}" is ambiguous; it must be resolved before sync.`);
+ // Preserve the transaction even when its legacy category was deleted or never seeded.
+ // The category is restored as unassigned rather than blocking the entire backup.
+ return matches[0]?.id??null;
 }
 export function webTransactionToCanonical(row:TransactionRecord,accounts:AccountRecord[],categories:CategoryRecord[]):CanonicalRecord{
  const account=accounts.find(x=>x.id===row.account_id);if(!account)throw new Error(`Transaction ${row.id} references a missing account.`);
