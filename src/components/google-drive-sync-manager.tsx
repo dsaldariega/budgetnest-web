@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { Alert, Box, Button, CircularProgress, Paper, Snackbar, Stack, Typography } from "@mui/material";
 import { Google, LinkOffRounded } from "@mui/icons-material";
 import { PortableGoogleDriveBackup } from "@/components/portable-google-drive-backup";
-import { setGoogleDriveSession, revokeGoogleDriveSession } from "@/sync/google-drive-session";
+import { clearGoogleDriveSession, setGoogleDriveSession, revokeGoogleDriveSession } from "@/sync/google-drive-session";
 
 declare global {
   interface Window {
@@ -94,10 +94,23 @@ export function GoogleDriveSyncManager() {
     const remaining = Math.max(0, expiresAt - Date.now());
     const timeoutId = window.setTimeout(() => {
       setExpired(true);
-      window.dispatchEvent(new CustomEvent(GOOGLE_DRIVE_STATUS_EVENT, { detail: { connected: false } }));
+      clearGoogleDriveSession();
     }, remaining);
     return () => window.clearTimeout(timeoutId);
   }, [expiresAt]);
+
+  useEffect(() => {
+    const handleSessionStatus = (event: Event) => {
+      const connected = (event as CustomEvent<{ connected?: boolean }>).detail?.connected === true;
+      if (!connected) {
+        setToken("");
+        setExpiresAt(null);
+        setExpired(false);
+      }
+    };
+    window.addEventListener(GOOGLE_DRIVE_STATUS_EVENT, handleSessionStatus);
+    return () => window.removeEventListener(GOOGLE_DRIVE_STATUS_EVENT, handleSessionStatus);
+  }, []);
 
   useEffect(() => {
     const disconnect = async () => {
