@@ -28,6 +28,7 @@ import {
   TrendingUpOutlined,
   CloseRounded,
   PolicyOutlined,
+  LogoutOutlined,
 } from "@mui/icons-material";
 import {
   AppBar,
@@ -61,6 +62,8 @@ import { useThemeMode } from "@/components/theme-provider";
 
 const drawerWidth = 252;
 const WELCOME_DISMISSED_EVENT = "budgetnest:welcome-dismissed";
+const GOOGLE_DRIVE_STATUS_EVENT = "budgetnest:google-drive-status";
+const GOOGLE_DRIVE_DISCONNECT_EVENT = "budgetnest:google-drive-disconnect";
 function subscribeWelcomeDismissal(callback: () => void) {
   window.addEventListener(WELCOME_DISMISSED_EVENT, callback);
   return () => window.removeEventListener(WELCOME_DISMISSED_EVENT, callback);
@@ -194,7 +197,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     useState<HTMLElement | null>(null);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [accountMenu, setAccountMenu] = useState<HTMLElement | null>(null);
+  const [googleDriveConnected, setGoogleDriveConnected] = useState(false);
   const [welcomeSlide, setWelcomeSlide] = useState(0);
+
+  useEffect(() => {
+    const handleGoogleDriveStatus = (event: Event) => {
+      const connected = (event as CustomEvent<{ connected?: boolean }>).detail?.connected;
+      setGoogleDriveConnected(connected === true);
+    };
+    window.addEventListener(GOOGLE_DRIVE_STATUS_EVENT, handleGoogleDriveStatus);
+    return () => window.removeEventListener(GOOGLE_DRIVE_STATUS_EVENT, handleGoogleDriveStatus);
+  }, []);
 
   const accountFullName = "Guest";
   const accountFirstName = "Guest";
@@ -674,6 +687,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <SettingsOutlined fontSize="small" sx={{ mr: 1, color: "text.secondary" }} />
                 Local settings
               </MenuItem>
+              {googleDriveConnected && (
+                <>
+                  <Divider sx={{ my: 0.5 }} />
+                  <MenuItem onClick={() => {
+                    setAccountMenu(null);
+                    window.dispatchEvent(new Event(GOOGLE_DRIVE_DISCONNECT_EVENT));
+                  }}>
+                    <LogoutOutlined fontSize="small" sx={{ mr: 1, color: "text.secondary" }} />
+                    Disconnect Google Drive
+                  </MenuItem>
+                </>
+              )}
             </Menu>
           </Toolbar>
         </AppBar>
