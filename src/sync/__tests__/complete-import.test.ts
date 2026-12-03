@@ -24,8 +24,8 @@ test("canonical restore round-trips representative web data", async () => {
     { id:"syncDeviceId",key:"syncDeviceId",value:"new-device",createdAt:now,updatedAt:now },
     { id:"syncBaseline",key:"syncBaseline",value:{ stale:true },createdAt:now,updatedAt:now },
   ]);
-  await fresh.syncChanges.put({ id:"change-1",changeId:"change-1",entityType:"transaction",entityId:"old",operation:"upsert",syncedAt:null,updatedAt:now });
-  await fresh.syncConflicts.put({ id:"conflict-1",conflictId:"transaction:old",entityType:"transaction",entityId:"old",status:"pending",updatedAt:now });
+  await fresh.syncChanges.put({ id:"change-1",changeId:"change-1",entityType:"transaction",entityId:"old",operation:"create",deviceId:"old-device",version:1,updatedAt:now,createdAt:now });
+  await fresh.syncConflicts.put({ id:"conflict-1",conflictId:"transaction:old",entityType:"transaction",entityId:"old",localChangeId:"change-1",remoteChangeId:"remote-change-1",status:"pending",createdAt:now,updatedAt:now });
   await restoreCompleteWebCanonicalSnapshot(snapshot);
   const restored=getLocalDatabase();
   assert.equal((await restored.accounts.get("a1"))?.name,"Cash");
