@@ -63,9 +63,9 @@ export async function saveLocalAccount(input: AccountInput, recordActivity = tru
 export async function updateLocalAccount(id: string, patch: Partial<Omit<AccountRecord, "id" | "createdAt" | "updatedAt">>) { const row = await new LocalRepository(getLocalDatabase().accounts).update(id, patch); await recordLocalActivity(patch.is_archived !== undefined ? "account.archived" : "account.updated", "account", row.id, { name: row.name, is_archived: row.is_archived }); return row; }
 export async function removeLocalAccount(id: string) { const row = await getLocalDatabase().accounts.get(id); await new LocalRepository(getLocalDatabase().accounts).remove(id); if (row && !row.deletedAt) await recordLocalActivity("account.deleted", "account", id, { name: row.name }); }
 export async function listLocalTransactions(includeDeleted = false) { return new LocalRepository(getLocalDatabase().transactions).list(includeDeleted); }
-function assertValidTransactionDate(value: string) {
+function assertValidTransactionDate(value: string, label = "transaction date") {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value) || Number.isNaN(Date.parse(value + "T00:00:00.000Z")) || new Date(value + "T00:00:00.000Z").toISOString().slice(0, 10) !== value) {
-    throw new Error("Enter a valid transaction date.");
+    throw new Error("Enter a valid " + label + ".");
   }
 }
 function assertPositiveTransactionAmount(value: number) {
