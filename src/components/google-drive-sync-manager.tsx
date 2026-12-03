@@ -66,12 +66,7 @@ export function GoogleDriveSyncManager() {
   useEffect(() => {
     if (expiresAt === null) return;
 
-    const remaining = expiresAt - Date.now();
-    if (remaining <= 0) {
-      setExpired(true);
-      return;
-    }
-
+    const remaining = Math.max(0, expiresAt - Date.now());
     const timeoutId = window.setTimeout(() => setExpired(true), remaining);
     return () => window.clearTimeout(timeoutId);
   }, [expiresAt]);
