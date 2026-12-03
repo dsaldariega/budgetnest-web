@@ -220,7 +220,7 @@ export function LocalSettingsManager() {
             <Typography variant="subtitle1" fontWeight={700} sx={{ mb: 1.2 }}>Back up your data</Typography>
             <Box sx={{
               display: "grid",
-              gridTemplateColumns: { xs: "1fr", sm: "repeat(2, minmax(0, 1fr))" },
+              gridTemplateColumns: { xs: "1fr", sm: "1fr" },
               gap: 1.5,
             }}>
               <Paper variant="outlined" sx={{ p: 2 }}>
@@ -240,7 +240,6 @@ export function LocalSettingsManager() {
                   </Button>
                 </Stack>
               </Paper>
-
             </Box>
           </Box>
 
@@ -248,7 +247,7 @@ export function LocalSettingsManager() {
             <Typography variant="subtitle1" fontWeight={700} sx={{ mb: 1.2 }}>Restore your data</Typography>
             <Box sx={{
               display: "grid",
-              gridTemplateColumns: { xs: "1fr", sm: "repeat(2, minmax(0, 1fr))" },
+              gridTemplateColumns: { xs: "1fr", sm: "1fr" },
               gap: 1.5,
             }}>
               <Paper variant="outlined" sx={{ p: 2 }}>
