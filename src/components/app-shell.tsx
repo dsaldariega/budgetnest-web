@@ -687,18 +687,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <SettingsOutlined fontSize="small" sx={{ mr: 1, color: "text.secondary" }} />
                 Local settings
               </MenuItem>
-              {googleDriveConnected && (
-                <>
-                  <Divider sx={{ my: 0.5 }} />
-                  <MenuItem onClick={() => {
-                    setAccountMenu(null);
-                    window.dispatchEvent(new Event(GOOGLE_DRIVE_DISCONNECT_EVENT));
-                  }}>
-                    <LogoutOutlined fontSize="small" sx={{ mr: 1, color: "text.secondary" }} />
-                    Disconnect Google Drive
-                  </MenuItem>
-                </>
-              )}
+              {googleDriveConnected ? [
+                <Divider key="google-drive-divider" sx={{ my: 0.5 }} />,
+                <MenuItem key="google-drive-disconnect" onClick={() => {
+                  setAccountMenu(null);
+                  window.dispatchEvent(new Event(GOOGLE_DRIVE_DISCONNECT_EVENT));
+                }}>
+                  <LogoutOutlined fontSize="small" sx={{ mr: 1, color: "text.secondary" }} />
+                  Disconnect Google Drive
+                </MenuItem>,
+              ] : null}
             </Menu>
           </Toolbar>
         </AppBar>
