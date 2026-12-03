@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Alert, Button, Paper, Stack, Typography } from "@mui/material";
-import { BackupRounded, Google } from "@mui/icons-material";
+import { Alert, Box, Button, Paper, Stack, Typography } from "@mui/material";
+import { Google } from "@mui/icons-material";
 import { PortableGoogleDriveBackup } from "@/components/portable-google-drive-backup";
 
 declare global {
@@ -65,7 +65,6 @@ export function GoogleDriveSyncManager() {
 
   useEffect(() => {
     if (expiresAt === null) return;
-
     const remaining = Math.max(0, expiresAt - Date.now());
     const timeoutId = window.setTimeout(() => setExpired(true), remaining);
     return () => window.clearTimeout(timeoutId);
@@ -86,15 +85,15 @@ export function GoogleDriveSyncManager() {
   return (
     <Paper variant="outlined" sx={{ p: { xs: 2, sm: 3 }, borderRadius: 1.5 }}>
       <Stack spacing={2}>
-        <Stack direction="row" spacing={1.2} alignItems="center">
-          <BackupRounded color="primary" />
-          <Stack spacing={0.25}>
-            <Typography variant="h6" fontWeight={700}>Google Drive backups</Typography>
-            <Typography variant="body2" color="text.secondary">
-              Save BudgetNest JSON backups in a folder you can open and manage in your own Google Drive.
-            </Typography>
+        <Box>
+          <Stack direction="row" spacing={1.2} alignItems="center">
+            <Google color="primary" />
+            <Typography variant="h6" fontWeight={700}>Google Drive</Typography>
           </Stack>
-        </Stack>
+          <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
+            Save backups to your own Google Drive or import a backup you saved there.
+          </Typography>
+        </Box>
         {error && <Alert severity="error" onClose={() => setError("")}>{error}</Alert>}
         {!token || expired ? (
           <Button variant="outlined" startIcon={<Google />} onClick={connect} disabled={!ready}>
@@ -102,8 +101,10 @@ export function GoogleDriveSyncManager() {
           </Button>
         ) : (
           <>
-            <Alert severity="success">Google Drive connected for this session. BudgetNest only requests access to files it creates in your BudgetNest backup folder.</Alert>
-            <Button variant="text" onClick={connect} disabled={!ready} sx={{ alignSelf: "flex-start" }}>Reconnect Google Drive</Button>
+            <Alert severity="success">Google Drive is connected for this session.</Alert>
+            <Button variant="text" size="small" onClick={connect} disabled={!ready} sx={{ alignSelf: "flex-start" }}>
+              Reconnect Google Drive
+            </Button>
             <PortableGoogleDriveBackup token={token} />
           </>
         )}
