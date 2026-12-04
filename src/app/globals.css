@@ -409,3 +409,23 @@ html[data-theme="dark"] .MuiLinearProgress-root {
   background-color: var(--mui-palette-primary-main);
 }
 
+/* Reports: quiet, consistent inner scrolling for dense insight panels. */
+.reports-scroll-area {
+  scrollbar-width: thin;
+  scrollbar-color: var(--bn-sage) transparent;
+  -webkit-overflow-scrolling: touch;
+}
+.reports-scroll-area::-webkit-scrollbar {
+  width: 6px;
+}
+.reports-scroll-area::-webkit-scrollbar-track {
+  background: transparent;
+}
+.reports-scroll-area::-webkit-scrollbar-thumb {
+  background: var(--bn-sage);
+  border-radius: 999px;
+}
+.reports-scroll-area::-webkit-scrollbar-thumb:hover {
+  background: var(--bn-forest);
+}
+
