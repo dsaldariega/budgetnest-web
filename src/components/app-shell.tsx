@@ -62,6 +62,7 @@ import {
 import { useTheme } from "@mui/material/styles";
 import { useThemeMode } from "@/components/theme-provider";
 import { revokeGoogleDriveSession } from "@/sync/google-drive-session";
+import { PageContentSkeleton } from "@/components/page-content-skeleton";
 
 const drawerWidth = 252;
 const WELCOME_DISMISSED_EVENT = "budgetnest:welcome-dismissed";
@@ -455,35 +456,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <Backdrop open={googleDriveDisconnecting} sx={{ zIndex: (currentTheme) => currentTheme.zIndex.modal + 1, color: "#fff", flexDirection: "column", gap: 2 }}>
         <CircularProgress color="inherit" />
         <Typography fontWeight={600}>Disconnecting Google Drive…</Typography>
-      </Backdrop>
-      <Backdrop
-        open={navigationLoading}
-        sx={{
-          zIndex: (currentTheme) => currentTheme.zIndex.modal + 2,
-          flexDirection: "column",
-          gap: 2,
-          backdropFilter: "blur(3px)",
-        }}
-      >
-        <Box
-          role="status"
-          aria-live="polite"
-          sx={{
-            display: "flex",
-            alignItems: "center",
-            gap: 1.75,
-            px: 3,
-            py: 2.25,
-            borderRadius: 2,
-            bgcolor: "background.paper",
-            border: 1,
-            borderColor: "divider",
-            boxShadow: 8,
-          }}
-        >
-          <CircularProgress size={30} color="primary" />
-          <Typography fontWeight={650} color="text.primary">Loading page…</Typography>
-        </Box>
       </Backdrop>
       <Box
         component="nav"
@@ -1279,7 +1251,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             minWidth: 0,
           }}
         >
-          {children}
+          {navigationLoading ? <PageContentSkeleton /> : children}
         </Box>
         <Box
           component="footer"
