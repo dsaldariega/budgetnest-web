@@ -104,40 +104,40 @@ export function ThemeProvider({
       palette: {
         mode,
         primary: {
-          main: dark ? "#8FA6BE" : "#26364A",
-          light: dark ? "#B5C5D6" : "#3B5068",
-          dark: dark ? "#1B2938" : "#172536",
+          main: dark ? "#A8C6AE" : "#355C4A",
+          light: dark ? "#C6D9C9" : "#789B82",
+          dark: dark ? "#789B82" : "#244536",
           contrastText: "#FFFFFF",
         },
         secondary: {
-          main: dark ? "#4FB3A8" : "#168C83",
-          light: "#75C9C0",
-          dark: "#0F665F",
+          main: dark ? "#9BB9A0" : "#789B82",
+          light: "#DCE8DC",
+          dark: "#355C4A",
           contrastText: "#FFFFFF",
         },
         success: {
-          main: dark ? "#66BB6A" : "#2E7D32",
-          light: "#81C784",
-          dark: "#1B5E20",
+          main: dark ? "#78C69A" : "#2E7D50",
+          light: "#A8D5B8",
+          dark: "#1E633C",
         },
         warning: {
-          main: dark ? "#FFB74D" : "#ED6C02",
-          light: "#FFCC80",
-          dark: "#E65100",
+          main: dark ? "#E8B95E" : "#D69B35",
+          light: "#F0D18B",
+          dark: "#986A20",
         },
         error: {
-          main: dark ? "#EF5350" : "#D32F2F",
-          light: "#E57373",
-          dark: "#B71C1C",
+          main: dark ? "#E58A80" : "#C65D55",
+          light: "#E6A09A",
+          dark: "#963F3A",
         },
         info: {
-          main: dark ? "#4FB3A8" : "#168C83",
-          light: "#75C9C0",
-          dark: "#0F665F",
+          main: dark ? "#9BB9A0" : "#527DA8",
+          light: "#A9C1D9",
+          dark: "#355C4A",
         },
         background: dark
-          ? { default: "#111B27", paper: "#1B2938" }
-          : { default: "#F3F5F7", paper: "#FFFFFF" },
+          ? { default: "#15221B", paper: "#202F27" }
+          : { default: "#F8F6EF", paper: "#FFFFFF" },
         ...(dark
           ? {
               text: {
@@ -148,7 +148,7 @@ export function ThemeProvider({
               action: {
                 active: "#FFFFFF",
                 hover: "rgba(255,255,255,0.07)",
-                selected: "rgba(79,179,168,0.16)",
+                selected: "rgba(120,155,130,0.20)",
                 disabled: "rgba(255,255,255,0.30)",
                 disabledBackground: "rgba(255,255,255,0.12)",
                 focus: "rgba(255,255,255,0.12)",
@@ -210,8 +210,8 @@ export function ThemeProvider({
         MuiCssBaseline: {
           styleOverrides: {
             body: {
-              backgroundColor: dark ? "#111B27" : "#F3F5F7",
-              color: dark ? "rgba(255,255,255,0.92)" : "#26364A",
+              backgroundColor: dark ? "#15221B" : "#F8F6EF",
+              color: dark ? "rgba(245,248,243,0.94)" : "#26352D",
             },
             "@media (prefers-reduced-motion: reduce)": {
               "*, *::before, *::after": {
@@ -228,7 +228,7 @@ export function ThemeProvider({
           styleOverrides: {
             root: {
               border: "1px solid",
-              borderColor: dark ? "rgba(255,255,255,0.10)" : "rgba(38,54,74,0.09)",
+              borderColor: dark ? "rgba(230,240,230,0.10)" : "rgba(53,92,74,0.10)",
               borderRadius: 14,
               boxShadow: dark ? "0 2px 10px rgba(0,0,0,0.18)" : "0 2px 10px rgba(15,23,42,0.035)",
               backgroundImage: "none",
@@ -281,7 +281,7 @@ export function ThemeProvider({
               borderColor: dark ? "rgba(255,255,255,0.18)" : "rgba(15,23,42,0.16)",
               "&.Mui-selected": {
                 color: "primary.main",
-                backgroundColor: dark ? "rgba(79,179,168,0.16)" : "rgba(22,140,131,0.09)",
+                backgroundColor: dark ? "rgba(120,155,130,0.20)" : "rgba(120,155,130,0.14)",
               },
             },
           },
@@ -438,8 +438,8 @@ export function ThemeProvider({
             },
             head: {
               fontWeight: 700,
-              color: dark ? "rgba(255,255,255,0.72)" : "#475569",
-              backgroundColor: dark ? "#242424" : "#F8FAFC",
+              color: dark ? "rgba(245,248,243,0.72)" : "#526257",
+              backgroundColor: dark ? "#293A30" : "#F1F4EF",
             },
           },
         },
