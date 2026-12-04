@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -203,7 +203,33 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [googleDriveConnected, setGoogleDriveConnected] = useState(false);
   const [googleDriveEmail, setGoogleDriveEmail] = useState("");
   const [googleDriveDisconnecting, setGoogleDriveDisconnecting] = useState(false);
+  const [navigationLoading, setNavigationLoading] = useState(false);
+  const navigationTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [welcomeSlide, setWelcomeSlide] = useState(0);
+
+  const handleNavigationClick = (event: React.MouseEvent<HTMLElement>) => {
+    if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    const target = event.target;
+    if (!(target instanceof Element)) return;
+    const anchor = target.closest("a");
+    if (!anchor || anchor.target === "_blank" || anchor.hasAttribute("download")) return;
+
+    const destination = new URL(anchor.href, window.location.href);
+    if (destination.origin !== window.location.origin || destination.pathname === pathname) return;
+
+    if (navigationTimer.current) window.clearTimeout(navigationTimer.current);
+    navigationTimer.current = window.setTimeout(() => setNavigationLoading(true), 120);
+  };
+
+  useEffect(() => {
+    if (navigationTimer.current) window.clearTimeout(navigationTimer.current);
+    navigationTimer.current = null;
+    setNavigationLoading(false);
+  }, [pathname]);
+
+  useEffect(() => () => {
+    if (navigationTimer.current) window.clearTimeout(navigationTimer.current);
+  }, []);
 
   useEffect(() => {
     const handleGoogleDriveStatus = (event: Event) => {
@@ -419,6 +445,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <Box
+      onClickCapture={handleNavigationClick}
       sx={{
         minHeight: "100vh",
         bgcolor: "background.default",
@@ -428,6 +455,35 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <Backdrop open={googleDriveDisconnecting} sx={{ zIndex: (currentTheme) => currentTheme.zIndex.modal + 1, color: "#fff", flexDirection: "column", gap: 2 }}>
         <CircularProgress color="inherit" />
         <Typography fontWeight={600}>Disconnecting Google Drive…</Typography>
+      </Backdrop>
+      <Backdrop
+        open={navigationLoading}
+        sx={{
+          zIndex: (currentTheme) => currentTheme.zIndex.modal + 2,
+          flexDirection: "column",
+          gap: 2,
+          backdropFilter: "blur(3px)",
+        }}
+      >
+        <Box
+          role="status"
+          aria-live="polite"
+          sx={{
+            display: "flex",
+            alignItems: "center",
+            gap: 1.75,
+            px: 3,
+            py: 2.25,
+            borderRadius: 2,
+            bgcolor: "background.paper",
+            border: 1,
+            borderColor: "divider",
+            boxShadow: 8,
+          }}
+        >
+          <CircularProgress size={30} color="primary" />
+          <Typography fontWeight={650} color="text.primary">Loading page…</Typography>
+        </Box>
       </Backdrop>
       <Box
         component="nav"
