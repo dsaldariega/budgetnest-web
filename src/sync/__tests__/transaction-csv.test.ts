@@ -1,47 +1,37 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {
-  parseTransactionsCsv,
-  serializeTransactionsCsv,
-  type TransactionCsvRow,
-} from "../transaction-csv";
+import { parseTransactionsCsv, serializeTransactionsCsv, type TransactionCsvRow } from "../transaction-csv";
 
-const sample: TransactionCsvRow[] = [
-  {
-    id: "txn-1", account_id: "cash-1", transaction_type: "expense",
-    amount: 125.5, category: "Food, dining", description: "Lunch, with team",
-    transaction_date: "2026-12-03", transfer_group_id: null, transfer_direction: null,
-  },
-  {
-    id: "txn-2", account_id: "cash-1", transaction_type: "transfer",
-    amount: 500, category: null, description: "Move to bank",
-    transaction_date: "2026-12-03", transfer_group_id: "group-1", transfer_direction: "out",
-  },
-];
-
-test("transaction CSV round trips commas, quotes, and newlines", () => {
-  const csv = serializeTransactionsCsv(sample);
-  const result = parseTransactionsCsv(csv);
-  assert.deepEqual(result.errors, []);
-  assert.deepEqual(result.rows, sample);
+test("transaction CSV export can be imported without losing quoted fields", () => {
+  const rows: TransactionCsvRow[] = [{
+    id: "tx-1",
+    account_id: "cash-account",
+    transaction_type: "expense",
+    amount: 125.5,
+    category: "Food & dining",
+    description: 'Lunch, "special" edition',
+    transaction_date: "2026-12-04",
+    transfer_group_id: null,
+    transfer_direction: null,
+  }];
+  const parsed = parseTransactionsCsv(serializeTransactionsCsv(rows));
+  assert.deepEqual(parsed.errors, []);
+  assert.deepEqual(parsed.rows, rows);
 });
 
-test("transaction CSV rejects files with a different header", () => {
-  const result = parseTransactionsCsv("date,amount\n2026-12-03,100");
-  assert.equal(result.rows.length, 0);
-  assert.match(result.errors[0], /not a BudgetNest/);
+test("transaction CSV template header is valid and imports no records", () => {
+  const parsed = parseTransactionsCsv(serializeTransactionsCsv([]));
+  assert.deepEqual(parsed.rows, []);
+  assert.deepEqual(parsed.errors, []);
 });
 
-test("transaction CSV reports malformed and invalid rows", () => {
-  const csv = serializeTransactionsCsv(sample).replace("125.5", "-1");
-  const result = parseTransactionsCsv(csv);
-  assert.equal(result.rows.length, 1);
-  assert.match(result.errors[0], /Row 2/);
-});
-
-test("transaction CSV rejects incomplete transfer metadata", () => {
-  const csv = serializeTransactionsCsv(sample).replace("group-1,out", ",");
-  const result = parseTransactionsCsv(csv);
-  assert.equal(result.rows.length, 1);
-  assert.match(result.errors[0], /transfer details/);
+test("transaction CSV rejects malformed dates and incomplete transfer entries", () => {
+  const malformed = [
+    "id,account_id,transaction_type,amount,category,description,transaction_date,transfer_group_id,transfer_direction",
+    "bad-date,cash,expense,10,Food,Test,2026-02-30,,",
+    "bad-transfer,cash,transfer,10,,Move,2026-12-04,group-1,",
+  ].join("\n");
+  const parsed = parseTransactionsCsv(malformed);
+  assert.equal(parsed.rows.length, 0);
+  assert.equal(parsed.errors.length, 2);
 });

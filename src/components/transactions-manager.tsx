@@ -10,6 +10,7 @@ import {
   DeleteOutlineRounded,
   DownloadRounded,
   UploadFileRounded,
+  FileDownloadRounded,
   EditOutlined,
   FilterAltOffRounded,
   MoreHorizRounded,
@@ -145,6 +146,15 @@ function dateLabel(value: string) {
     month: "short",
     day: "numeric",
   });
+}
+function downloadCsvFile(filename: string, rows: TransactionCsvRow[]) {
+  const blob = new Blob([serializeTransactionsCsv(rows)], { type: "text/csv;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = filename;
+  anchor.click();
+  URL.revokeObjectURL(url);
 }
 
 function TransactionDialog({
@@ -547,13 +557,7 @@ export function TransactionsManager() {
       transfer_group_id: item.transfer_group_id,
       transfer_direction: item.transfer_direction,
     }));
-    const blob = new Blob([serializeTransactionsCsv(csvRows)], { type: "text/csv;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const anchor = document.createElement("a");
-    anchor.href = url;
-    anchor.download = `budgetnest-transactions-${todayLocal()}.csv`;
-    anchor.click();
-    URL.revokeObjectURL(url);
+    downloadCsvFile(`budgetnest-transactions-${todayLocal()}.csv`, csvRows);
     setNotice(`Exported ${csvRows.length} transaction entries.`);
   }
 
@@ -886,12 +890,28 @@ export function TransactionsManager() {
           <Typography variant="body2" color="text.secondary">
             {filtered.length} records
           </Typography>
-          <Stack direction="row" spacing={1} sx={{ mt: 1 }}>
+          <Stack direction="row" spacing={1} useFlexGap flexWrap="wrap" sx={{ mt: 1 }}>
             <Button size="small" variant="outlined" startIcon={<DownloadRounded />} onClick={exportTransactions} disabled={filtered.length === 0}>
               Export CSV
             </Button>
             <Button size="small" variant="outlined" startIcon={<UploadFileRounded />} onClick={() => fileInputRef.current?.click()} disabled={loading || accounts.length === 0}>
               Import CSV
+            </Button>
+            <Button size="small" color="inherit" variant="text" startIcon={<FileDownloadRounded />} onClick={() => downloadCsvFile(`budgetnest-transactions-template.csv`, [])}>
+              Download template
+            </Button>
+            <Button size="small" color="inherit" variant="text" startIcon={<FileDownloadRounded />} disabled={activeAccounts.length === 0} onClick={() => {
+              const account = activeAccounts[0];
+              const date = todayLocal();
+              const sampleRows: TransactionCsvRow[] = [
+                { id: crypto.randomUUID(), account_id: account.id, transaction_type: "expense", amount: 185, category: "Food & dining", description: "Sample lunch expense", transaction_date: date, transfer_group_id: null, transfer_direction: null },
+                { id: crypto.randomUUID(), account_id: account.id, transaction_type: "expense", amount: 250, category: "Transportation", description: "Sample transport expense", transaction_date: date, transfer_group_id: null, transfer_direction: null },
+                { id: crypto.randomUUID(), account_id: account.id, transaction_type: "income", amount: 1500, category: "Salary", description: "Sample income", transaction_date: date, transfer_group_id: null, transfer_direction: null },
+              ];
+              downloadCsvFile("budgetnest-transactions-sample.csv", sampleRows);
+              setNotice(`Sample CSV created for your ${account.name} account. Review the rows before importing.`);
+            }}>
+              Sample CSV
             </Button>
             <input ref={fileInputRef} type="file" accept=".csv,text/csv" hidden onChange={handleImportFile} />
           </Stack>

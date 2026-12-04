@@ -66,20 +66,25 @@ export async function restoreCompleteWebCanonicalSnapshot(snapshot: CanonicalSna
   const localSettings=(c.app_settings??[]).map(r=>({id:str(r,"key","setting "+r.id),key:str(r,"key","setting "+r.id),value:r.value,createdAt:r.createdAt,updatedAt:r.updatedAt,...deleted(r)}));
 
   await db.transaction("rw",RESTORE_TABLES.map(name=>db.table(name)),async()=>{
-    const counts = await Promise.all(DATA_TABLES.map(async name => [name, await db.table(name).count()] as const));
-    if (counts.some(([, count]) => count > 0)) {
-      throw new Error("Canonical restore is available only on an empty local workspace. Use Google Drive Sync to merge into an existing workspace.");
-    }
+    // JSON is a complete workspace restore, not an additive import. Clear every
+    // supported local collection inside the same transaction so a failed restore
+    // rolls back to the previous workspace instead of leaving partial data.
+    const localDeviceId = await db.settings.get("syncDeviceId");
+    for (const name of DATA_TABLES) await db.table(name).clear();
+    await db.settings.clear();
+    await db.syncChanges.clear();
+    await db.syncConflicts.clear();
+
     await db.accounts.bulkPut(localAccounts); await db.categories.bulkPut(localCategories); await db.recurring_rules.bulkPut(localRecurring);
     await db.transactions.bulkPut(localTransactions); await db.budgets.bulkPut(localBudgets); await db.goals.bulkPut(localGoals);
     await db.goal_contributions.bulkPut(localContributions); await db.loans.bulkPut(localLoans); await db.loanPayments.bulkPut(localLoanPayments);
     await db.subscriptions.bulkPut(localSubscriptions); await db.subscriptionPayments.bulkPut(localSubscriptionPayments);
     await db.activity.bulkPut(localActivity); await db.settings.bulkPut(localSettings);
-    // A restore establishes a new local baseline. Keep the local device identity,
-    // but discard stale sync metadata from the pre-restore workspace.
+
+    // Keep this browser's device identity, but reset stale sync metadata and
+    // establish a fresh local baseline for the restored workspace.
+    if (localDeviceId) await db.settings.put(localDeviceId);
     await db.settings.delete("syncBaseline");
-    await db.syncChanges.clear();
-    await db.syncConflicts.clear();
   });
   if (typeof window !== "undefined") window.dispatchEvent(new Event("budgetnest:data-changed"));
 }

@@ -114,15 +114,37 @@ export function LocalSettingsManager() {
     if (!file) return;
     setPendingBackupFile(null);
     setImportingBackup(true);
+    let safetyBackupCreated = false;
     try {
       if (file.size > 10 * 1024 * 1024) {
         throw new Error("Choose a BudgetNest JSON backup smaller than 10 MB.");
       }
       const parsed = JSON.parse(await file.text()) as unknown;
       validateCanonicalSnapshot(parsed);
+
+      // Keep a downloadable safety copy before replacing an occupied workspace.
+      const db = getLocalDatabase();
+      const existingCount = (await Promise.all(
+        db.tables.filter(table => !["syncChanges", "syncConflicts", "guestState"].includes(table.name))
+          .map(table => table.count()),
+      )).reduce((sum, count) => sum + count, 0);
+      if (existingCount > 0) {
+        const deviceSetting = await db.settings.get("syncDeviceId");
+        const deviceId = typeof deviceSetting?.value === "string" && deviceSetting.value
+          ? deviceSetting.value : crypto.randomUUID();
+        const safetySnapshot = await createCompleteWebCanonicalSnapshot(deviceId);
+        downloadBackup("budgetnest-before-restore-" + new Date().toISOString().slice(0, 10) + ".json", safetySnapshot);
+        safetyBackupCreated = true;
+      }
+
       await restoreCompleteWebCanonicalSnapshot(parsed);
       window.dispatchEvent(new Event("budgetnest:data-changed"));
-      setToast({ severity: "success", message: "Backup restored successfully." });
+      setToast({
+        severity: "success",
+        message: safetyBackupCreated
+          ? "Backup restored. A safety copy of your previous workspace was downloaded."
+          : "Backup restored successfully.",
+      });
     } catch (cause) {
       const message = cause instanceof Error ? cause.message : "Unable to import the BudgetNest backup.";
       setToast({ severity: "error", message });
@@ -243,7 +265,7 @@ export function LocalSettingsManager() {
                   <Typography variant="subtitle1" fontWeight={700}>On this device</Typography>
                 </Stack>
                 <Typography variant="body2" color="text.secondary">
-                  Save a complete JSON backup to your computer or restore one you already have.
+                  Export or restore a complete JSON backup. Restoring replaces the current workspace; transaction CSV imports remain additive from the Transactions page.
                 </Typography>
                 <Stack direction={{ xs: "column", sm: "row" }} spacing={1}>
                   <Button
@@ -254,7 +276,7 @@ export function LocalSettingsManager() {
                     disabled={exportingBackup || importingBackup}
                     sx={{ minWidth: 0 }}
                   >
-                    {exportingBackup ? "Preparing…" : "Export data"}
+                    {exportingBackup ? "Preparing…" : "Export JSON backup"}
                   </Button>
                   <Button
                     fullWidth
@@ -264,7 +286,7 @@ export function LocalSettingsManager() {
                     disabled={exportingBackup || importingBackup}
                     sx={{ minWidth: 0 }}
                   >
-                    Import data
+                    Restore JSON backup
                     <input hidden type="file" accept=".json,application/json" onChange={chooseFullBackup} />
                   </Button>
                 </Stack>
@@ -274,10 +296,10 @@ export function LocalSettingsManager() {
                     exportedAt: new Date().toISOString(), deviceId: "replace-with-a-unique-device-id",
                     collections: { accounts: [], categories: [], recurring_rules: [], transactions: [], budgets: [], savings_goals: [], goal_contributions: [], subscriptions: [], subscription_payments: [], loans: [], loan_payments: [], activity_logs: [], app_settings: [] },
                   })}>
-                    Download template
+                    Download JSON template
                   </Button>
                   <Button fullWidth variant="text" color="inherit" startIcon={<FileDownloadRounded />} component="a" href="/templates/budgetnest-sample-data.json" download>
-                    Download sample data
+                    Download sample JSON
                   </Button>
                 </Stack>
               </Stack>
@@ -287,7 +309,7 @@ export function LocalSettingsManager() {
           </Stack>
 
           <Alert severity="warning">
-            Portable JSON backups are not encrypted. Anyone with access to a backup file can read your financial records. Store backup files securely. Device restores are currently supported only into an empty BudgetNest workspace.
+            JSON backups replace the complete workspace when restored. Before replacing existing data, BudgetNest automatically downloads a safety backup of the current workspace. Portable JSON backups are not encrypted, so store them securely.
           </Alert>
           <Typography variant="caption" color="text.secondary">
             {totalRecords.toLocaleString()} records currently stored on this device across {Object.keys(recordCounts).length} collections. Backups include supported accounts, transactions, budgets, goals, recurring schedules, subscriptions, loans, payments, activity history, and portable preferences.
@@ -301,15 +323,15 @@ export function LocalSettingsManager() {
         fullWidth
         maxWidth="sm"
       >
-        <DialogTitle fontWeight={700}>Import BudgetNest data?</DialogTitle>
+        <DialogTitle fontWeight={700}>Restore JSON backup?</DialogTitle>
         <DialogContent>
           <Typography color="text.secondary">
             {pendingBackupFile
-              ? `You selected “${pendingBackupFile.name}”. BudgetNest will validate the file and restore it only to an empty local workspace.`
+              ? `You selected “${pendingBackupFile.name}”. BudgetNest will validate this backup and replace the current workspace with its contents.`
               : ""}
           </Typography>
           <Alert severity="warning" sx={{ mt: 2 }}>
-            This is a data restore operation. Do not continue if this browser already contains financial records you want to keep.
+            This will replace all current BudgetNest data, including accounts, transactions, budgets, goals, loans, subscriptions, and settings. If your workspace already has data, a safety JSON backup will be downloaded automatically before replacement.
           </Alert>
         </DialogContent>
         <DialogActions sx={{ px: 3, pb: 2.5 }}>
@@ -322,7 +344,7 @@ export function LocalSettingsManager() {
             disabled={importingBackup || !pendingBackupFile}
             startIcon={importingBackup ? <CircularProgress size={16} color="inherit" /> : <BackupRounded />}
           >
-            {importingBackup ? "Importing…" : "Import data"}
+            {importingBackup ? "Restoring…" : "Restore workspace"}
           </Button>
         </DialogActions>
       </Dialog>

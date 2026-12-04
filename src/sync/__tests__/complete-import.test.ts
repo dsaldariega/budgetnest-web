@@ -70,15 +70,26 @@ test("complete backup preserves recurring rules with a missing category using a 
   await Dexie.delete("BudgetNest");
 });
 
-test("canonical restore refuses to overwrite an occupied workspace", async () => {
-  Object.defineProperty(globalThis, "window", { value: {}, configurable: true });
+test("canonical JSON restore replaces an occupied workspace and keeps the local device identity", async () => {
+  Object.defineProperty(globalThis, "window", { value: { dispatchEvent() {} }, configurable: true });
   await closeLocalDatabase();
   await Dexie.delete("BudgetNest");
   const db=getLocalDatabase();
   const now="2026-12-02T00:00:00.000Z";
-  await db.accounts.put({ id:"a1",name:"Existing",account_type:"cash",currency:"PHP",opening_balance:0,is_archived:false,createdAt:now,updatedAt:now });
-  const snapshot=await createCompleteWebCanonicalSnapshot("test-device",now);
-  await assert.rejects(()=>restoreCompleteWebCanonicalSnapshot(snapshot),/empty local workspace/);
+  await db.accounts.put({ id:"imported-account",name:"Imported Cash",account_type:"cash",currency:"PHP",opening_balance:500,is_archived:false,createdAt:now,updatedAt:now });
+  const snapshot=await createCompleteWebCanonicalSnapshot("backup-device",now);
+
+  await db.accounts.put({ id:"existing-account",name:"Existing Workspace",account_type:"cash",currency:"PHP",opening_balance:1000,is_archived:false,createdAt:now,updatedAt:now });
+  await db.transactions.put({ id:"existing-transaction",account_id:"existing-account",transaction_type:"expense",amount:25,category:"Food",description:"Old record",transaction_date:"2026-12-01",transfer_group_id:null,transfer_direction:null,createdAt:now,updatedAt:now });
+  await db.settings.put({ id:"syncDeviceId",key:"syncDeviceId",value:"this-browser-device",createdAt:now,updatedAt:now });
+
+  await restoreCompleteWebCanonicalSnapshot(snapshot);
+  const restored=getLocalDatabase();
+  assert.equal((await restored.accounts.get("imported-account"))?.name,"Imported Cash");
+  assert.equal(await restored.accounts.get("existing-account"),undefined);
+  assert.equal(await restored.transactions.get("existing-transaction"),undefined);
+  assert.equal(await restored.accounts.count(),1);
+  assert.equal((await restored.settings.get("syncDeviceId"))?.value,"this-browser-device");
   await closeLocalDatabase();
   await Dexie.delete("BudgetNest");
 });
