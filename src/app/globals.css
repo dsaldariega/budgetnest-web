@@ -70,7 +70,22 @@ a { color: inherit; text-decoration: none; }
   --bn-section-gap: 24px;
   --bn-surface-radius: 14px;
   --bn-control-radius: 10px;
+  --bn-surface-border: rgba(15, 23, 42, 0.08);
+  --bn-surface-shadow: 0 2px 10px rgba(15, 23, 42, 0.035);
 }
+html[data-theme="dark"] {
+  --bn-surface-border: rgba(255, 255, 255, 0.10);
+  --bn-surface-shadow: 0 2px 10px rgba(0, 0, 0, 0.18);
+}
+/* Shared surface utility for custom non-MUI panels and cards. */
+.budgetnest-surface {
+  min-width: 0;
+  border: 1px solid var(--bn-surface-border);
+  border-radius: var(--bn-surface-radius);
+  background: var(--mui-palette-background-paper, #fff);
+  box-shadow: var(--bn-surface-shadow);
+}
+.budgetnest-section { display: flex; flex-direction: column; gap: var(--bn-section-gap); min-width: 0; }
 .budgetnest-page-header { min-width: 0; gap: 16px; }
 .budgetnest-page-header .MuiTypography-h4 {
   font-size: clamp(1.25rem, 1.7vw, 1.5rem) !important;

@@ -228,14 +228,11 @@ export function ThemeProvider({
           styleOverrides: {
             root: {
               border: "1px solid",
-              borderColor: dark
-                ? "rgba(255,255,255,0.10)"
-                : "rgba(15,23,42,0.08)",
+              borderColor: dark ? "rgba(255,255,255,0.10)" : "rgba(15,23,42,0.08)",
               borderRadius: 14,
-              boxShadow: dark
-                ? "0 2px 10px rgba(0,0,0,0.18)"
-                : "0 2px 10px rgba(15,23,42,0.035)",
+              boxShadow: dark ? "0 2px 10px rgba(0,0,0,0.18)" : "0 2px 10px rgba(15,23,42,0.035)",
               backgroundImage: "none",
+              overflow: "hidden",
             },
           },
         },
@@ -243,7 +240,13 @@ export function ThemeProvider({
           styleOverrides: {
             root: { backgroundImage: "none" },
             rounded: { borderRadius: 14 },
-            outlined: { borderColor: dark ? "rgba(255,255,255,0.10)" : "rgba(15,23,42,0.08)" },
+            outlined: {
+              border: "1px solid",
+              borderColor: dark ? "rgba(255,255,255,0.10)" : "rgba(15,23,42,0.08)",
+              borderRadius: 14,
+              boxShadow: dark ? "0 2px 10px rgba(0,0,0,0.18)" : "0 2px 10px rgba(15,23,42,0.035)",
+            },
+            elevation1: { boxShadow: dark ? "0 2px 10px rgba(0,0,0,0.18)" : "0 2px 10px rgba(15,23,42,0.035)" },
           },
         },
         MuiAppBar: {
@@ -268,7 +271,43 @@ export function ThemeProvider({
             },
           },
         },
-        MuiIconButton: { styleOverrides: { root: { borderRadius: 10 } } },
+        MuiIconButton: { styleOverrides: { root: { borderRadius: 10, transition: "background-color 160ms ease, color 160ms ease" } } },
+        MuiToggleButton: {
+          styleOverrides: {
+            root: {
+              borderRadius: 10,
+              textTransform: "none",
+              fontWeight: 600,
+              borderColor: dark ? "rgba(255,255,255,0.18)" : "rgba(15,23,42,0.16)",
+              "&.Mui-selected": {
+                color: "primary.main",
+                backgroundColor: dark ? "rgba(239,83,80,0.16)" : "rgba(211,47,47,0.08)",
+              },
+            },
+          },
+        },
+        MuiTableContainer: {
+          styleOverrides: {
+            root: {
+              borderRadius: 12,
+              border: "1px solid",
+              borderColor: dark ? "rgba(255,255,255,0.10)" : "rgba(15,23,42,0.08)",
+              backgroundImage: "none",
+            },
+          },
+        },
+        MuiAccordion: {
+          styleOverrides: {
+            root: {
+              border: "1px solid",
+              borderColor: dark ? "rgba(255,255,255,0.10)" : "rgba(15,23,42,0.08)",
+              borderRadius: "12px !important",
+              boxShadow: "none",
+              "&::before": { display: "none" },
+              "&:not(:last-child)": { marginBottom: 8 },
+            },
+          },
+        },
         MuiChip: {
           styleOverrides: {
             root: { borderRadius: 9, fontWeight: 600 },
