@@ -317,8 +317,8 @@ export function SubscriptionsManager() {
           <Stack alignItems="center" spacing={1.2} sx={{ maxWidth: 420 }}><Avatar variant="rounded" sx={{ width: 58, height: 58, bgcolor: "action.hover", color: "text.secondary" }}><SubscriptionsRounded fontSize="large" /></Avatar><Typography variant="h6">{subscriptions.length ? "No matching subscriptions" : "Keep your recurring bills in view"}</Typography><Typography color="text.secondary" variant="body2">{subscriptions.length ? "Try adjusting your search or filters." : "Add services like streaming, music, cloud storage, or memberships to see upcoming billing dates and estimated monthly costs."}</Typography>{subscriptions.length === 0 && accounts.some(a => !a.is_archived) && <Button variant="contained" startIcon={<AddRounded />} onClick={openCreate} sx={{ mt: 1 }}>Add your first subscription</Button>}</Stack>
         </Paper>
       ) : (
-        <TableContainer component={Paper} variant="outlined" sx={{ borderRadius: 1.5 }}>
-          <Table size="medium">
+        <TableContainer component={Paper} variant="outlined" sx={{ borderRadius: 1.5, maxHeight: { xs: 420, md: 560 }, overflow: "auto" }}>
+          <Table size="medium" stickyHeader>
             <TableHead><TableRow><TableCell>Service</TableCell><TableCell>Account</TableCell><TableCell>Amount</TableCell><TableCell>Next billing</TableCell><TableCell>Status</TableCell><TableCell align="right"> </TableCell></TableRow></TableHead>
             <TableBody>
               {filtered.map(subscription => {
