@@ -42,6 +42,20 @@ export function assertCanonicalTransferPairs(rows:CanonicalRecord[]):void{
  for(const [g,p] of groups){const dirs=p.map(x=>x.transferDirection).sort().join(",");if(p.length!==2||dirs!=="in,out"||p[0].accountId===p[1].accountId||p[0].amountMinor!==p[1].amountMinor||p[0].currencyCode!==p[1].currencyCode||p[0].deletedAt!==p[1].deletedAt)throw new Error(`Transfer group ${g} is incomplete or inconsistent.`);}
 }
 function findAccount(accounts:AccountRecord[],id:string,entity:string):AccountRecord{const a=accounts.find(x=>x.id===id);if(!a)throw new Error(`${entity} references missing account ${id}.`);return a;}
+export function recoverMissingBudgetCategories(budgets:BudgetRecord[],categories:CategoryRecord[]):CategoryRecord[]{
+ const recovered=new Map<string,CategoryRecord>();
+ for(const budget of budgets){
+  const name=budget.category.trim();
+  if(!name||categories.some(category=>category.type==="expense"&&category.name.trim().toLocaleLowerCase()===name.toLocaleLowerCase()))continue;
+  const key=name.toLocaleLowerCase();
+  if(!recovered.has(key))recovered.set(key,{
+   id:"recovered-budget-category-"+encodeURIComponent(key),name,type:"expense",
+   icon:null,color:null,source_name:"Recovered from a budget whose original category is missing",
+   is_system:false,createdAt:budget.createdAt,updatedAt:budget.updatedAt,
+  });
+ }
+ return [...recovered.values()];
+}
 function resolveBudgetCategory(name:string,categories:CategoryRecord[],id:string):string{
  const matches=categories.filter(c=>c.type==="expense"&&c.name.trim().toLocaleLowerCase()===name.trim().toLocaleLowerCase());
  if(matches.length!==1)throw new Error(matches.length===0?`Budget ${id} category "${name}" has no matching expense category.`:`Budget ${id} category "${name}" is ambiguous.`);
@@ -74,7 +88,15 @@ export async function createWebCanonicalSnapshot(deviceId:string,collections:("a
  if(collections.includes("accounts"))snapshot.collections.accounts=accounts.map(webAccountToCanonical);
  if(collections.includes("categories"))snapshot.collections.categories=categories.map(webCategoryToCanonical);
  if(collections.includes("transactions")){const rows=(await db.transactions.toArray()).filter(x=>!isPlatformLinkedTransaction(x.id));const mapped=rows.map(x=>webTransactionToCanonical(x,accounts,categories));assertCanonicalTransferPairs(mapped);snapshot.collections.transactions=mapped;}
- if(collections.includes("budgets"))snapshot.collections.budgets=(await db.budgets.toArray()).map(x=>webBudgetToCanonical(x,accounts,categories));
+ if(collections.includes("budgets")){
+  const budgets=await db.budgets.toArray();
+  // Preserve legacy budget categories that were removed or renamed by adding
+  // snapshot-only recovered categories; never mutate the user's live categories.
+  const recovered=recoverMissingBudgetCategories(budgets,categories);
+  snapshot.collections.categories=[...(snapshot.collections.categories??[]),...recovered.map(webCategoryToCanonical)];
+  const exportCategories=[...categories,...recovered];
+  snapshot.collections.budgets=budgets.map(x=>webBudgetToCanonical(x,accounts,exportCategories));
+ }
  if(collections.includes("savings_goals"))snapshot.collections.savings_goals=goals.map(x=>webGoalToCanonical(x,accounts));
  if(collections.includes("goal_contributions"))snapshot.collections.goal_contributions=(await db.goal_contributions.toArray()).map(x=>webGoalContributionToCanonical(x,goals,accounts));
  validateCanonicalSnapshot(snapshot);return snapshot;
