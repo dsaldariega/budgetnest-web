@@ -1191,8 +1191,8 @@ export function TransactionsManager() {
               );
             })}
           </Box>
-          <TableContainer component={Paper} variant="outlined" sx={{ borderRadius: 1.5, display: { xs: "none", sm: "block" } }}>
-            <Table size="medium">
+          <TableContainer component={Paper} variant="outlined" sx={{ borderRadius: 1.5, display: { xs: "none", sm: "block" }, maxHeight: { sm: 460, md: 560 }, overflow: "auto" }}>
+            <Table size="medium" stickyHeader>
               <TableHead>
                 <TableRow>
                   <TableCell>Date</TableCell>
