@@ -305,7 +305,7 @@ function CashFlowChart({
                 width="13"
                 height={expenseHeight}
                 rx="5"
-                fill="var(--budgetnest-expense, #ED6C02)"
+                fill="var(--budgetnest-expense, #C7795A)"
                 opacity="0.9"
               />
               <text
@@ -347,7 +347,7 @@ function CashFlowChart({
               width: 9,
               height: 9,
               borderRadius: 1,
-              bgcolor: "warning.main",
+              bgcolor: "error.main",
             }}
           />
           <Typography variant="caption" color="text.secondary">
@@ -653,8 +653,8 @@ export function DashboardManager() {
           borderColor: "divider",
           background: (theme) =>
             theme.palette.mode === "dark"
-              ? "linear-gradient(118deg, rgba(239,83,80,0.18) 0%, rgba(30,30,30,0.98) 58%, rgba(144,164,174,0.10) 100%)"
-              : "linear-gradient(118deg, rgba(211,47,47,0.09) 0%, rgba(255,255,255,0.98) 56%, rgba(69,90,100,0.06) 100%)",
+              ? "linear-gradient(118deg, rgba(120,155,130,0.22) 0%, rgba(32,47,39,0.98) 58%, rgba(130,156,181,0.12) 100%)"
+              : "linear-gradient(118deg, rgba(120,155,130,0.18) 0%, rgba(255,255,255,0.98) 56%, rgba(130,156,181,0.12) 100%)",
           "&::after": {
             content: '""',
             position: "absolute",
@@ -664,7 +664,7 @@ export function DashboardManager() {
             right: { xs: -130, md: 55 },
             top: -150,
             border: "34px solid",
-            borderColor: "rgba(211,47,47,0.08)",
+            borderColor: "rgba(120,155,130,0.18)",
             pointerEvents: "none",
           },
         }}
@@ -735,8 +735,8 @@ export function DashboardManager() {
               sx={{
                 bgcolor: (theme) =>
                   theme.palette.mode === "dark"
-                    ? "rgba(239,83,80,0.16)"
-                    : "rgba(211,47,47,0.09)",
+                    ? "rgba(120,155,130,0.20)"
+                    : "rgba(120,155,130,0.14)",
                 color: (theme) =>
                   theme.palette.mode === "dark"
                     ? "primary.light"
@@ -744,16 +744,16 @@ export function DashboardManager() {
                 border: "1px solid",
                 borderColor: (theme) =>
                   theme.palette.mode === "dark"
-                    ? "rgba(239,83,80,0.24)"
-                    : "rgba(211,47,47,0.16)",
+                    ? "rgba(120,155,130,0.30)"
+                    : "rgba(120,155,130,0.24)",
                 fontWeight: 550,
                 textTransform: "none",
                 boxShadow: "none",
                 "&:hover": {
                   bgcolor: (theme) =>
                     theme.palette.mode === "dark"
-                      ? "rgba(239,83,80,0.23)"
-                      : "rgba(211,47,47,0.14)",
+                      ? "rgba(120,155,130,0.28)"
+                      : "rgba(120,155,130,0.22)",
                   borderColor: "primary.main",
                   boxShadow: "none",
                 },
@@ -813,7 +813,7 @@ export function DashboardManager() {
                     <Avatar
                       variant="rounded"
                       sx={{
-                        bgcolor: "rgba(211,47,47,.12)",
+                        bgcolor: "rgba(120,155,130,.16)",
                         color: "primary.main",
                       }}
                     >
@@ -930,8 +930,8 @@ export function DashboardManager() {
                     <Avatar
                       variant="rounded"
                       sx={{
-                        bgcolor: "rgba(237,108,2,.14)",
-                        color: "warning.main",
+                        bgcolor: "rgba(199,121,90,.16)",
+                        color: "error.main",
                       }}
                     >
                       <ArrowUpwardRounded />
@@ -998,7 +998,7 @@ export function DashboardManager() {
                     <Avatar
                       variant="rounded"
                       sx={{
-                        bgcolor: "rgba(2,136,209,.13)",
+                        bgcolor: "rgba(130,156,181,.16)",
                         color: "info.main",
                       }}
                     >
@@ -1116,7 +1116,15 @@ export function DashboardManager() {
                 />
                 {categoryRows.length ? (
                   <Stack spacing={1.7}>
-                    {categoryRows.map((row) => (
+                    {categoryRows.map((row, index) => {
+                      const categoryColors = [
+                        "var(--budgetnest-category-terracotta)",
+                        "var(--budgetnest-category-blue)",
+                        "var(--budgetnest-category-olive)",
+                        "var(--budgetnest-category-lavender)",
+                        "var(--budgetnest-category-rose)",
+                      ];
+                      return (
                       <Box key={`${row.currency}-${row.name}`}>
                         <Stack
                           direction="row"
@@ -1145,11 +1153,14 @@ export function DashboardManager() {
                             height: 8,
                             borderRadius: 99,
                             bgcolor: "action.hover",
-                            "& .MuiLinearProgress-bar": { borderRadius: 99 },
+                            "& .MuiLinearProgress-bar": {
+                              borderRadius: 99,
+                              backgroundColor: categoryColors[index % categoryColors.length],
+                            },
                           }}
                         />
                       </Box>
-                    ))}
+                    );})}
                   </Stack>
                 ) : (
                   <EmptyState
@@ -1362,7 +1373,7 @@ export function DashboardManager() {
                             sx={{
                               bgcolor: isIncome
                                 ? "rgba(37,167,122,.12)"
-                                : "rgba(237,108,2,.13)",
+                                : "rgba(199,121,90,.16)",
                               color: isIncome ? "success.main" : "error.main",
                               width: 38,
                               height: 38,
