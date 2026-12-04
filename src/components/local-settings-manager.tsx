@@ -2,7 +2,7 @@
 
 import { ChangeEvent, useEffect, useState } from "react";
 import {
-  Alert, Box, Button, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, Snackbar,
+  Alert, Box, Button, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle,
   MenuItem, Paper, Stack, TextField, ToggleButton, ToggleButtonGroup, Typography,
 } from "@mui/material";
 import {
@@ -15,6 +15,7 @@ import { GoogleDriveSyncManager } from "@/components/google-drive-sync-manager";
 import { createCompleteWebCanonicalSnapshot } from "@/sync/complete-adapters";
 import { restoreCompleteWebCanonicalSnapshot } from "@/sync/complete-import";
 import { validateCanonicalSnapshot } from "@/sync/contract";
+import { SuccessToast } from "@/components/success-toast";
 
 const currencies = [
   { code: "PHP", name: "Philippine Peso" }, { code: "USD", name: "US Dollar" },
@@ -92,10 +93,9 @@ export function LocalSettingsManager() {
       const snapshot = await createCompleteWebCanonicalSnapshot(deviceId);
       const filename = "budgetnest-backup-" + new Date().toISOString().slice(0, 10) + ".json";
       downloadBackup(filename, snapshot);
-        setToast({ severity: "success", message: "Backup saved to this device successfully." });
+      setToast({ severity: "success", message: "Backup saved to this device successfully." });
     } catch (cause) {
       const message = cause instanceof Error ? cause.message : "Unable to create a complete backup. Check your local data for unresolved references.";
-      setError(message);
       setToast({ severity: "error", message });
     } finally {
       setExportingBackup(false);
@@ -106,8 +106,6 @@ export function LocalSettingsManager() {
     const file = event.target.files?.[0];
     event.target.value = "";
     if (!file) return;
-    setError("");
-    setNotice("");
     setPendingBackupFile(file);
   }
 
@@ -116,8 +114,6 @@ export function LocalSettingsManager() {
     if (!file) return;
     setPendingBackupFile(null);
     setImportingBackup(true);
-    setError("");
-    setNotice("");
     try {
       if (file.size > 10 * 1024 * 1024) {
         throw new Error("Choose a BudgetNest JSON backup smaller than 10 MB.");
@@ -129,7 +125,6 @@ export function LocalSettingsManager() {
       setToast({ severity: "success", message: "Backup restored successfully." });
     } catch (cause) {
       const message = cause instanceof Error ? cause.message : "Unable to import the BudgetNest backup.";
-      setError(message);
       setToast({ severity: "error", message });
     } finally {
       setImportingBackup(false);
@@ -147,9 +142,7 @@ export function LocalSettingsManager() {
         </Typography>
       </Box>
 
-      <Snackbar open={Boolean(toast)} autoHideDuration={4500} onClose={() => setToast(null)} anchorOrigin={{ vertical: "bottom", horizontal: "center" }}>
-        {toast ? <Alert severity={toast.severity} variant="filled" onClose={() => setToast(null)} sx={{ width: "100%" }}>{toast.message}</Alert> : undefined}
-      </Snackbar>
+      {toast && <SuccessToast message={toast.message} type={toast.severity} onClose={() => setToast(null)} /> }
 
       <Box sx={{
         display: "grid",

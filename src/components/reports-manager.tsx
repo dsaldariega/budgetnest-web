@@ -140,7 +140,7 @@ export function ReportsManager() {
         </Stack>
       </Stack>
 
-      {error && <Alert severity="error">{error}</Alert>}
+      {error && <Alert severity="error" onClose={() => setError("")}>{error}</Alert>}
       {loading && !report ? (
         <Paper variant="outlined" sx={{ minHeight: 260, display: "grid", placeItems: "center", borderRadius: 1.5 }}>
           <CircularProgress size={28} />
