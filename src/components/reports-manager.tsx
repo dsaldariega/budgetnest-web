@@ -202,7 +202,11 @@ export function ReportsManager() {
             {report.categories.length === 0 ? (
               <Typography variant="body2" color="text.secondary" sx={{ mt: 2 }}>No expenses recorded for this period.</Typography>
             ) : (
-              <Stack spacing={2.5} sx={{ mt: 2 }}>
+              <Box
+                className="reports-scroll-area"
+                sx={{ mt: 2, maxHeight: { xs: 340, sm: 400 }, overflowY: "auto", pr: 1, overscrollBehavior: "contain" }}
+              >
+              <Stack spacing={2.5}>
                 {currencies.filter((currency) => report.categories.some((item) => item.currency === currency)).map((currency) => {
                   const rows = report.categories.filter((item) => item.currency === currency);
                   const total = rows.reduce((sum, item) => sum + item.amount, 0);
@@ -225,6 +229,7 @@ export function ReportsManager() {
                   );
                 })}
               </Stack>
+              </Box>
             )}
           </Paper>
 
@@ -236,7 +241,11 @@ export function ReportsManager() {
             {report.monthlyTrend.length === 0 ? (
               <Typography variant="body2" color="text.secondary" sx={{ mt: 2 }}>No monthly activity available.</Typography>
             ) : (
-              <Stack spacing={2.5} sx={{ mt: 2 }}>
+              <Box
+                className="reports-scroll-area"
+                sx={{ mt: 2, maxHeight: { xs: 340, sm: 400 }, overflowY: "auto", pr: 1, overscrollBehavior: "contain" }}
+              >
+              <Stack spacing={2.5}>
                 {currencies.filter((currency) => report.monthlyTrend.some((item) => item.currency === currency)).map((currency) => {
                   const rows = report.monthlyTrend.filter((item) => item.currency === currency);
                   const max = Math.max(1, ...rows.flatMap((item) => [item.income, item.expenses]));
@@ -266,6 +275,7 @@ export function ReportsManager() {
                   );
                 })}
               </Stack>
+              </Box>
             )}
           </Paper>
           </Box>
