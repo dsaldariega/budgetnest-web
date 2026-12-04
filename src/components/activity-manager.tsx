@@ -320,9 +320,9 @@ export function ActivityManager() {
         <TableContainer
           component={Paper}
           variant="outlined"
-          sx={{ borderRadius: 1.5 }}
+          sx={{ borderRadius: 1.5, maxHeight: { xs: 420, md: 560 }, overflow: "auto" }}
         >
-          <Table>
+          <Table stickyHeader>
             <TableHead>
               <TableRow>
                 <TableCell>Activity</TableCell>
