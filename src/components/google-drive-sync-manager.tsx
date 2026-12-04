@@ -1,9 +1,10 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Alert, Box, Button, CircularProgress, Paper, Snackbar, Stack, Typography } from "@mui/material";
+import { Alert, Box, Button, CircularProgress, Paper, Stack, Typography } from "@mui/material";
 import { Google, LinkOffRounded } from "@mui/icons-material";
 import { PortableGoogleDriveBackup } from "@/components/portable-google-drive-backup";
+import { SuccessToast } from "@/components/success-toast";
 import { clearGoogleDriveSession, getGoogleDriveSession, setGoogleDriveSession, revokeGoogleDriveSession } from "@/sync/google-drive-session";
 
 declare global {
@@ -191,9 +192,7 @@ export function GoogleDriveSyncManager() {
           </>
         )}
       </Stack>
-      <Snackbar open={Boolean(toast)} autoHideDuration={4500} onClose={() => setToast(null)} anchorOrigin={{ vertical: "bottom", horizontal: "center" }}>
-        {toast ? <Alert severity={toast.severity} variant="filled" onClose={() => setToast(null)} sx={{ width: "100%" }}>{toast.message}</Alert> : undefined}
-      </Snackbar>
+      {toast && <SuccessToast message={toast.message} type={toast.severity} onClose={() => setToast(null)} /> }
     </Paper>
   );
 }

@@ -246,6 +246,35 @@ test("transaction create rejects invalid amount and unavailable account", async 
   }), /active account|amount/i);
 });
 
+test("recurring schedules require a matching active category", async () => {
+  const account = await saveLocalAccount({ name: "Primary", account_type: "bank", currency: "PHP", opening_balance: 0, is_archived: false }, false);
+  const db = getLocalDatabase();
+  await db.categories.put({ id: "salary", name: "Salary", type: "income", icon: null, color: null, source_name: null, is_system: true, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() });
+  await assert.rejects(
+    saveLocalRecurringRule({
+      name: "Monthly salary", type: "income", amount: 25000, account_id: account.id,
+      category_id: "missing-category", frequency: "monthly", interval_count: 1,
+      start_date: "2026-01-31", end_date: null,
+    }),
+    /valid category/,
+  );
+  await assert.rejects(
+    saveLocalRecurringRule({
+      name: "Monthly salary", type: "expense", amount: 25000, account_id: account.id,
+      category_id: "salary", frequency: "monthly", interval_count: 1,
+      start_date: "2026-01-31", end_date: null,
+    }),
+    /valid category/,
+  );
+  await assert.doesNotReject(
+    saveLocalRecurringRule({
+      name: "Monthly salary", type: "income", amount: 25000, account_id: account.id,
+      category_id: "salary", frequency: "monthly", interval_count: 1,
+      start_date: "2026-01-31", end_date: null,
+    }),
+  );
+});
+
 test("recurring generation creates local transactions once and advances the anchored schedule", async () => {
   const account = await saveLocalAccount({ name: "Primary", account_type: "bank", currency: "PHP", opening_balance: 0, is_archived: false }, false);
   const rule = await saveLocalRecurringRule({

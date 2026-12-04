@@ -54,7 +54,7 @@ export function PortableGoogleDriveBackup({ token }: { token: string }) {
     try {
       const snapshot = await createCompleteWebCanonicalSnapshot("web-" + crypto.randomUUID());
       const uploaded = await uploadPortableBudgetNestBackup(token, snapshot, folder.id);
-      setStatus("A new backup was saved to Google Drive. Previous backups were kept.");
+      setStatus("Backup completed successfully. Your previous Google Drive backups were kept.");
       const result = await listPortableBudgetNestBackups(token);
       setFolder(result.folder);
       setFiles(result.files);
