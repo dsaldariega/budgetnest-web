@@ -1,222 +1,131 @@
-# BudgetNest — Personalized Budget Tracker
+# BudgetNest
 
-BudgetNest is a personal finance web application that helps people organize their money, understand their spending, and keep track of financial goals in one place.
+**BudgetNest** is a local-first personal finance workspace for organizing accounts, tracking cash flow, planning budgets, and monitoring savings and recurring commitments.
 
-It brings everyday money-management tools together in a clear, responsive interface—from recording transactions and setting budgets to monitoring savings goals, loans, and recurring subscriptions.
+The web app is built with **Next.js, React, TypeScript, Material UI, and IndexedDB (Dexie)**. Financial records are stored in the browser on the device where you use the app. A BudgetNest account or hosted financial-data backend is not required for normal use.
 
-> **Project status:** Active development. The `dev` branch is used for ongoing development and testing. The `main` branch is reserved for reviewed releases. The project is not presented as production-ready.
+## Features
 
-## About BudgetNest
+- **Dashboard** — review account balances, cash flow, spending, budget progress, savings goals, and recent activity.
+- **Accounts** — organize cash, bank, e-wallet, credit, and investment accounts, each with its own currency and balance.
+- **Transactions** — record income and expenses, filter transaction history, and manage paired transfers between accounts.
+- **Budgets** — set category limits for an account and track weekly, monthly, yearly, or custom periods.
+- **Savings goals** — set targets and track contributions and progress.
+- **Loans** — maintain loan details, estimated installments, outstanding principal, and repayment history.
+- **Subscriptions** — track recurring services, billing dates, payments, and renewal status.
+- **Recurring schedules** — manage planned transactions and explicitly generate entries when they are due. Schedules do not create transactions automatically.
+- **Reports** — review income, expenses, net cash flow, category breakdowns, and monthly trends. Each currency is reported separately; no foreign-exchange conversion is applied.
+- **Activity and notifications** — review local activity history and in-app feedback.
+- **Import and export** — import/export supported transaction CSV files and create or restore complete versioned JSON backups.
+- **Appearance** — choose light, dark, or system appearance.
 
-Managing personal finances can become difficult when income, expenses, savings, and recurring payments are tracked in different places. BudgetNest aims to make that process easier by giving users a single workspace for their day-to-day financial activity.
+## Data storage and privacy
 
-The application is being developed with an emphasis on clarity, usability, and a consistent experience across desktop and mobile screens. Its interface follows familiar Material UI design patterns with a customized red-based visual theme.
+- The browser's **IndexedDB** database is the source of truth for web financial records.
+- Normal app workflows do not require an Express API, Supabase project, BudgetNest-hosted financial database, or mandatory user account.
+- Data is local to the browser profile and device. Clearing browser site data, losing the browser profile, or losing the device can remove records.
+- BudgetNest does not connect to banks or e-wallets, fetch balances automatically, or initiate payments.
+- Keep regular backups in a private, secure location.
 
-## Key Features
+### Backups and Google Drive
 
-- **Dashboard overview** — Review a summary of financial activity, account information, budget progress, and recent transactions.
-- **Account management** — Organize the accounts used to track money.
-- **Transaction tracking** — Record income, expenses, and transfers between accounts.
-- **Budget management** — Create and monitor budgets with weekly, monthly, yearly, or custom periods.
-- **Savings goals** — Set savings targets and follow progress toward each goal.
-- **Loan tracking** — Keep track of loans and repayment information, including flat-rate and reducing-balance interest calculations.
-- **Subscription tracking** — Organize recurring subscriptions with weekly, monthly, quarterly, or yearly schedules.
-- **Activity history** — Review a history of account activity and changes.
-- **Data import and export** — Export data for backup, export transaction records as CSV, and import transaction data from CSV.
-- **Personal settings** — Update profile information and the default currency, and choose light or dark appearance.
-- **Authentication** — Register an account and sign in using an email address or username.
-- **Responsive interface** — Use the application on desktop and smaller screens.
-- **Guest exploration** — Explore the application experience without creating an account, where guest access is available.
+BudgetNest supports portable, versioned JSON backups and a separate CSV workflow for transaction portability.
 
-Feature availability and behavior may change while development continues.
+Optional Google Drive backup is **user-initiated** and stores dated backup files in a normal, user-visible BudgetNest folder in the user's Google Drive. It is a backup destination—not a live database or synchronization service.
 
-## Application Screenshots
+Important limitations:
 
-Screenshots will be added here as the interface and feature set are finalized. No screenshot assets are currently included in this repository.
+- JSON backups are **not encrypted**. Anyone who obtains an unprotected backup file may be able to read its financial records.
+- Drive backup is not automatic, scheduled, or live synchronization.
+- Drive restore validates and previews the selected backup and currently requires an empty local web workspace.
+- Disconnecting Google Drive does not delete local browser data.
+- Mobile SQLite backup/restore parity is not implied by the web Drive workflow.
 
-## Technology Stack
+## Tech stack
 
-| Area | Technologies |
-| --- | --- |
-| Frontend framework | Next.js, React |
-| Language | TypeScript |
-| UI components and styling | Material UI (MUI), Emotion |
-| Backend | Node.js, Express |
-| Database and authentication | Supabase, PostgreSQL |
-| Deployment | Vercel |
-| Version control | Git, GitHub |
+- Next.js 16 and React 19
+- TypeScript
+- Material UI (MUI) and Emotion
+- Dexie / IndexedDB for browser persistence
+- Node.js test runner with `tsx` and `fake-indexeddb` for local/domain/database tests
 
-## Getting Started
+## Getting started
 
-### Prerequisites
+### Requirements
 
-Install the following before setting up the project:
+- Node.js **20.9 or later**
+- npm
 
-- **Node.js** — Version 20.9 or later is recommended.
-- **npm** — Included with Node.js.
-- **Git** — To clone the repository.
-- **Supabase account and project** — Required for the database and authentication configuration.
-
-Basic familiarity with JavaScript/TypeScript, React, and environment variables will be helpful.
-
-## Installation and Setup
-
-### 1. Clone the repository
+### Install and run
 
 ```bash
-git clone https://github.com/dsaldariega/personalized-budget-tracker.git
-cd personalized-budget-tracker
-```
-
-### 2. Install dependencies
-
-From the repository root, install dependencies for the root project, frontend, and backend:
-
-```bash
-npm run install:all
-```
-
-### 3. Configure environment variables
-
-Create local environment files from the provided examples.
-
-For the frontend:
-
-- Copy `frontend/.env.example` to `frontend/.env.local`.
-
-For the backend:
-
-- Copy `backend/.env.example` to `backend/.env`.
-
-Use your own Supabase project values. The following examples use placeholders only.
-
-**Frontend — `frontend/.env.local`**
-
-```env
-NEXT_PUBLIC_SUPABASE_URL=https://your-project-ref.supabase.co
-NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_your_key
-NEXT_PUBLIC_API_URL=http://localhost:4000/api
-```
-
-**Backend — `backend/.env`**
-
-```env
-PORT=4000
-FRONTEND_URL=http://localhost:3000
-SUPABASE_URL=https://your-project-ref.supabase.co
-SUPABASE_PUBLISHABLE_KEY=sb_publishable_your_key
-SUPABASE_SERVICE_ROLE_KEY=your_service_role_key
-
-# Feedback email notifications (Resend)
-RESEND_API_KEY=re_your_resend_api_key
-FEEDBACK_FROM_EMAIL=BudgetNest <feedback@your-verified-domain.com>
-FEEDBACK_TO_EMAIL=dsaldariega@gmail.com
-```
-
-Feedback email delivery uses Resend from the backend. Configure a Resend API key and a sender address on a domain verified with Resend; the recipient defaults to the BudgetNest feedback address shown above. Keep real credentials private. Never commit local environment files or expose a service-role key or email API key in frontend code, public repositories, screenshots, or client-side configuration.
-
-### 4. Configure Supabase
-
-Create or select a Supabase project and use its project URL and keys in the appropriate local environment files. Review the SQL migration files in `supabase/migrations/` and apply the migrations to your development database before running the application.
-
-Do not use production credentials for local development unless you have intentionally chosen that setup and understand the implications.
-
-### 5. Run the application locally
-
-From the repository root:
-
-```bash
+git clone https://github.com/dsaldariega/budgetnest-web.git
+cd budgetnest-web
+npm ci
 npm run dev
 ```
 
-This starts the frontend and backend development processes together.
+Open [http://localhost:3000](http://localhost:3000).
 
-- Frontend: [http://localhost:3000](http://localhost:3000)
-- Backend: [http://localhost:4000](http://localhost:4000)
+### Optional Google Drive configuration
 
-Keep the terminal running while using the application. Stop the development processes with `Ctrl + C`.
+Google Drive backup is optional. To configure it, provide a Google OAuth client ID:
 
-### 6. Build the project
+```env
+NEXT_PUBLIC_GOOGLE_DRIVE_CLIENT_ID=your_google_oauth_client_id
+```
 
-To run the configured frontend and backend build scripts:
+Add the variable to a local `.env.local` file for development or to the deployment environment. Do not commit secrets or private credentials. The app's ordinary local financial workflows do not depend on this setting.
+
+## Validation
+
+Run these commands from the repository root:
 
 ```bash
+npm test
+npm run typecheck
+npm run lint
 npm run build
 ```
 
-To run the frontend lint check:
+On Windows PowerShell, use `npm.cmd` if the local execution policy blocks the `npm.ps1` script:
 
-```bash
-npm --prefix frontend run lint
+```powershell
+npm.cmd test
+npm.cmd run typecheck
+npm.cmd run lint
+npm.cmd run build
 ```
 
-## Project Structure
+A successful source update or CI trigger alone does not establish that the app has passed these checks. Also manually verify key workflows, backup/restore behavior, and desktop/mobile layouts in a running browser.
 
-The repository is organized into separate frontend, backend, and database-migration areas.
+## Project structure
 
-```text
-personalized-budget-tracker/
-├── backend/
-│   ├── src/
-│   ├── .env.example
-│   └── package.json
-├── frontend/
-│   ├── public/
-│   ├── src/
-│   │   ├── app/
-│   │   ├── components/
-│   │   └── lib/
-│   ├── .env.example
-│   └── package.json
-├── supabase/
-│   └── migrations/
-├── package.json
-└── README.md
+```
+src/
+  app/                 Next.js routes and global styles
+  components/           Page managers and shared UI components
+  database/             IndexedDB schema and repositories
+  domain/                Framework-independent financial rules
+  sync/                  Portable data and backup adapters
+docs/
+  architecture/          Architecture decisions, audits, and phase notes
 ```
 
-- `frontend/` — Next.js application, pages, reusable interface components, and frontend utilities.
-- `backend/` — Express application and server-side application modules.
-- `supabase/migrations/` — SQL migration files used to evolve the database schema.
-- Root `package.json` — Shared scripts for installing dependencies, running the development applications, and building the project.
+Other important files:
 
-## How to Use
+- `package.json` — scripts and dependencies
+- `package-lock.json` — reproducible npm dependency lockfile
+- `next.config.ts` — Next.js configuration
+- `tsconfig.json` — TypeScript configuration
 
-Once the application is running:
+## Development workflow
 
-1. Open the frontend in your browser.
-2. Create an account or sign in. Guest exploration may also be available.
-3. Review the dashboard to get an overview of your financial activity.
-4. Add the accounts you want to use for tracking.
-5. Record income, expenses, and transfers as they happen.
-6. Create budgets to organize spending by period.
-7. Add savings goals, loans, and recurring subscriptions when relevant.
-8. Review your activity history and update personal settings as needed.
-9. Use the available export and import options to keep a copy of your data or work with transaction records.
+- `dev` is the development branch.
+- `main` is reserved for production.
+- Keep implementation work and verification on `dev`; promote to `main` only when explicitly approved.
+- Prefer one focused commit per implementation phase.
 
-The exact screens and available options may evolve as new improvements are introduced.
+## Important note
 
-## Current Development Status
-
-BudgetNest is an actively developed personal project. Current work focuses on improving the user experience, refining responsive layouts, maintaining consistent interface patterns, and continuing to develop and verify application features.
-
-- `dev` is the working branch for development and testing.
-- `main` is intended for reviewed release changes.
-- Screenshots and additional project documentation will be added as the project progresses.
-
-A successful local build or an available deployment should not be taken as a guarantee that every feature or production concern has been fully verified.
-
-## Disclaimer
-
-BudgetNest is provided as a personal finance tracking project for learning, demonstration, and general organizational purposes. It is not a bank, financial institution, accounting service, or source of professional financial advice.
-
-Always verify financial records and calculations independently. Do not rely on the application as the sole record of your finances, and do not enter sensitive information that the application does not explicitly require.
-
-The project is under active development. Features, behavior, and availability may change without notice.
-
-## Acknowledgements
-
-- [Next.js](https://nextjs.org/) and [React](https://react.dev/) for the frontend foundation.
-- [Material UI](https://mui.com/) for component and interface design patterns.
-- [Node.js](https://nodejs.org/) and [Express](https://expressjs.com/) for the backend foundation.
-- [Supabase](https://supabase.com/) for database and authentication services.
-- [Vercel](https://vercel.com/) for application deployment.
+BudgetNest is a personal finance tracking tool, not a bank or financial institution. It does not provide financial, tax, or investment advice. Verify important records independently and never store banking passwords, card PINs, or other banking credentials in the app.
