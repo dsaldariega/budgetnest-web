@@ -8,5 +8,5 @@
   </defs>
   <rect width="40" height="40" rx="11" fill="url(#wallet)"/>
   <path fill="#fff" d="M29 12H11.5A2.5 2.5 0 0 0 9 14.5v11A2.5 2.5 0 0 0 11.5 28h17a2.5 2.5 0 0 0 2.5-2.5v-11a2.5 2.5 0 0 0-2-2.45V12Zm-17.5 2.5H29v2h-5a4 4 0 0 0 0 8h5v1H11.5v-11Zm17.5 7.5h-5a1.5 1.5 0 0 1 0-3h5v3Zm-2-8H11.5v-.5h15.5v.5Z"/>
-  <circle cx="24" cy="20.5" r="1" fill="#D32F2F"/>
+  <circle cx="24" cy="20.5" r="1" fill="#244536"/>
 </svg>
