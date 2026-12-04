@@ -71,7 +71,7 @@ export default function AboutPage() {
       <Paper
         sx={{
           position: "relative", overflow: "hidden", p: { xs: 3, md: 5 }, borderRadius: 4,
-          background: "linear-gradient(120deg, #B9233D 0%, #D93650 52%, #F16B7D 100%)",
+          background: "linear-gradient(120deg, #244536 0%, #355C4A 52%, #789B82 100%)",
           color: "#fff",
         }}
       >
@@ -104,7 +104,7 @@ export default function AboutPage() {
           {features.map((feature) => (
             <Grid key={feature.title} size={{ xs: 12, sm: 6, lg: 3 }}>
               <Paper variant="outlined" sx={{ height: "100%", p: 2.3, borderRadius: 3 }}>
-                <Box sx={{ width: 42, height: 42, borderRadius: 2.5, display: "grid", placeItems: "center", bgcolor: "rgba(217,54,80,.10)", color: "primary.main", mb: 1.8 }}>
+                <Box sx={{ width: 42, height: 42, borderRadius: 2.5, display: "grid", placeItems: "center", bgcolor: "rgba(120,155,130,.16)", color: "primary.main", mb: 1.8 }}>
                   {feature.icon}
                 </Box>
                 <Typography fontWeight={750} sx={{ mb: 0.7 }}>{feature.title}</Typography>
