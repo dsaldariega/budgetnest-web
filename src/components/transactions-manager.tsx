@@ -1258,6 +1258,7 @@ export function TransactionsManager() {
             }}
           />
         </>
+      )}
       <Dialog open={importOpen} onClose={() => !importing && setImportOpen(false)} fullWidth maxWidth="sm">
         <DialogTitle fontWeight={700}>Import BudgetNest CSV</DialogTitle>
         <DialogContent>
