@@ -410,22 +410,51 @@ html[data-theme="dark"] .MuiLinearProgress-root {
 }
 
 /* Reports: quiet, consistent inner scrolling for dense insight panels. */
+.reports-panels-grid { min-width: 0; }
+.reports-panel { min-width: 0; }
+.reports-panel-heading {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  gap: 2px;
+}
 .reports-scroll-area {
+  min-width: 0;
   scrollbar-width: thin;
-  scrollbar-color: var(--bn-sage) transparent;
+  scrollbar-color: rgba(120, 155, 130, .55) transparent;
   -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
 }
 .reports-scroll-area::-webkit-scrollbar {
-  width: 6px;
+  width: 5px;
 }
-.reports-scroll-area::-webkit-scrollbar-track {
+.reports-scroll-area::-webkit-scrollbar-track,
+.reports-scroll-area::-webkit-scrollbar-track-piece {
   background: transparent;
 }
 .reports-scroll-area::-webkit-scrollbar-thumb {
-  background: var(--bn-sage);
+  background: rgba(120, 155, 130, .48);
+  border: 1px solid transparent;
   border-radius: 999px;
+  background-clip: padding-box;
 }
 .reports-scroll-area::-webkit-scrollbar-thumb:hover {
-  background: var(--bn-forest);
+  background: var(--bn-sage);
+  background-clip: padding-box;
+}
+.reports-scroll-area::-webkit-scrollbar-button,
+.reports-scroll-area::-webkit-scrollbar-button:single-button,
+.reports-scroll-area::-webkit-scrollbar-corner {
+  display: none;
+  width: 0;
+  height: 0;
+}
+@media (max-width: 899px) {
+  .reports-panel { height: auto; }
+}
+@media (max-width: 600px) {
+  .reports-panel-heading { min-height: 0; }
+  .reports-scroll-area { scrollbar-gutter: auto; }
 }
 
