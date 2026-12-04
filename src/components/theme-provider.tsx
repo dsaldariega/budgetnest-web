@@ -104,16 +104,16 @@ export function ThemeProvider({
       palette: {
         mode,
         primary: {
-          main: dark ? "#EF5350" : "#D32F2F",
-          light: dark ? "#FF867C" : "#EF5350",
-          dark: dark ? "#B71C1C" : "#B71C1C",
+          main: dark ? "#8FA6BE" : "#26364A",
+          light: dark ? "#B5C5D6" : "#3B5068",
+          dark: dark ? "#1B2938" : "#172536",
           contrastText: "#FFFFFF",
         },
         secondary: {
-          main: dark ? "#90A4AE" : "#455A64",
-          light: "#CFD8DC",
-          dark: "#263238",
-          contrastText: dark ? "#121212" : "#FFFFFF",
+          main: dark ? "#4FB3A8" : "#168C83",
+          light: "#75C9C0",
+          dark: "#0F665F",
+          contrastText: "#FFFFFF",
         },
         success: {
           main: dark ? "#66BB6A" : "#2E7D32",
@@ -131,13 +131,13 @@ export function ThemeProvider({
           dark: "#B71C1C",
         },
         info: {
-          main: dark ? "#29B6F6" : "#0288D1",
-          light: "#4FC3F7",
-          dark: "#01579B",
+          main: dark ? "#4FB3A8" : "#168C83",
+          light: "#75C9C0",
+          dark: "#0F665F",
         },
         background: dark
-          ? { default: "#121212", paper: "#1E1E1E" }
-          : { default: "#F7F8FA", paper: "#FFFFFF" },
+          ? { default: "#111B27", paper: "#1B2938" }
+          : { default: "#F3F5F7", paper: "#FFFFFF" },
         ...(dark
           ? {
               text: {
@@ -148,7 +148,7 @@ export function ThemeProvider({
               action: {
                 active: "#FFFFFF",
                 hover: "rgba(255,255,255,0.07)",
-                selected: "rgba(239,83,80,0.16)",
+                selected: "rgba(79,179,168,0.16)",
                 disabled: "rgba(255,255,255,0.30)",
                 disabledBackground: "rgba(255,255,255,0.12)",
                 focus: "rgba(255,255,255,0.12)",
@@ -210,8 +210,8 @@ export function ThemeProvider({
         MuiCssBaseline: {
           styleOverrides: {
             body: {
-              backgroundColor: dark ? "#121212" : "#F7F8FA",
-              color: dark ? "rgba(255,255,255,0.92)" : "#1F2937",
+              backgroundColor: dark ? "#111B27" : "#F3F5F7",
+              color: dark ? "rgba(255,255,255,0.92)" : "#26364A",
             },
             "@media (prefers-reduced-motion: reduce)": {
               "*, *::before, *::after": {
@@ -228,7 +228,7 @@ export function ThemeProvider({
           styleOverrides: {
             root: {
               border: "1px solid",
-              borderColor: dark ? "rgba(255,255,255,0.10)" : "rgba(15,23,42,0.08)",
+              borderColor: dark ? "rgba(255,255,255,0.10)" : "rgba(38,54,74,0.09)",
               borderRadius: 14,
               boxShadow: dark ? "0 2px 10px rgba(0,0,0,0.18)" : "0 2px 10px rgba(15,23,42,0.035)",
               backgroundImage: "none",
