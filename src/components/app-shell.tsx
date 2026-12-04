@@ -205,7 +205,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [googleDriveEmail, setGoogleDriveEmail] = useState("");
   const [googleDriveDisconnecting, setGoogleDriveDisconnecting] = useState(false);
   const [navigationLoading, setNavigationLoading] = useState(false);
-  const navigationTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const navigationTimer = useRef<number | null>(null);
   const [welcomeSlide, setWelcomeSlide] = useState(0);
 
   const handleNavigationClick = (event: React.MouseEvent<HTMLElement>) => {
