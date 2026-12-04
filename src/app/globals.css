@@ -1,7 +1,31 @@
 * { box-sizing: border-box; }
 html, body { min-height: 100%; }
-html { color-scheme: light; --budgetnest-income: #2E7D50; --budgetnest-expense: #C65D55; }
-html[data-theme="dark"] { color-scheme: dark; --budgetnest-income: #78C69A; --budgetnest-expense: #E58A80; }
+html {
+  color-scheme: light;
+  --budgetnest-income: #355C4A;
+  --budgetnest-expense: #C7795A;
+  --budgetnest-savings: #829CB5;
+  --budgetnest-warning: #D6B66C;
+  --budgetnest-category-rose: #D49A91;
+  --budgetnest-category-lavender: #B7A7CB;
+  --budgetnest-category-olive: #A2A879;
+  --budgetnest-category-sage: #789B82;
+  --budgetnest-category-blue: #829CB5;
+  --budgetnest-category-terracotta: #C7795A;
+}
+html[data-theme="dark"] {
+  color-scheme: dark;
+  --budgetnest-income: #A8C6AE;
+  --budgetnest-expense: #DFA08E;
+  --budgetnest-savings: #A5BBD0;
+  --budgetnest-warning: #E2C47A;
+  --budgetnest-category-rose: #DDAFA8;
+  --budgetnest-category-lavender: #C8B9D8;
+  --budgetnest-category-olive: #B7BD8C;
+  --budgetnest-category-sage: #A8C6AE;
+  --budgetnest-category-blue: #A5BBD0;
+  --budgetnest-category-terracotta: #DFA08E;
+}
 body { margin: 0; }
 a { color: inherit; text-decoration: none; }
 ::selection { background: rgba(120, 155, 130, 0.24); }
