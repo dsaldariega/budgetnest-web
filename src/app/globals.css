@@ -123,3 +123,229 @@ html[data-theme="dark"] {
   .budgetnest-page-header { align-items: stretch; }
   .budgetnest-page-header > .MuiButton-root { width: 100%; }
 }
+
+/* BudgetNest shared visual system — semantic tokens and component defaults. */
+:root {
+  --bn-forest: #355C4A;
+  --bn-sage: #789B82;
+  --bn-light-sage: #DCE8DC;
+  --bn-cream: #F8F6EF;
+  --bn-beige: #EDE5D8;
+  --bn-white: #FFFFFF;
+  --bn-stone: #D6D8D2;
+  --bn-text: #26352D;
+  --bn-muted: #89938B;
+  --bn-terracotta: #C7795A;
+  --bn-dusty-blue: #829CB5;
+  --bn-mustard: #D6B66C;
+  --bn-rose: #D49A91;
+  --bn-olive: #A2A879;
+  --bn-lavender: #B7A7CB;
+  --bn-control-height: 44px;
+  --bn-control-radius: 10px;
+  --bn-card-radius: 14px;
+  --bn-dialog-radius: 16px;
+  --bn-focus-ring: 0 0 0 3px rgba(120, 155, 130, .24);
+  --bn-control-border: rgba(53, 92, 74, .22);
+  --bn-control-hover-border: rgba(53, 92, 74, .48);
+  --bn-control-focus-border: #355C4A;
+  --bn-divider: rgba(53, 92, 74, .12);
+  --bn-hover-surface: rgba(120, 155, 130, .09);
+  --bn-selected-surface: rgba(120, 155, 130, .16);
+}
+html[data-theme="dark"] {
+  --bn-control-border: rgba(220, 232, 220, .24);
+  --bn-control-hover-border: rgba(220, 232, 220, .42);
+  --bn-control-focus-border: #A8C6AE;
+  --bn-divider: rgba(220, 232, 220, .13);
+  --bn-hover-surface: rgba(168, 198, 174, .10);
+  --bn-selected-surface: rgba(168, 198, 174, .18);
+  --bn-focus-ring: 0 0 0 3px rgba(168, 198, 174, .24);
+}
+
+/* Buttons: one height, radius, weight and interaction language. */
+.MuiButton-root {
+  min-height: var(--bn-control-height);
+  border-radius: var(--bn-control-radius);
+  padding-inline: 16px;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.MuiButton-root.MuiButton-sizeSmall {
+  min-height: 36px;
+  padding-inline: 12px;
+}
+.MuiButton-root.MuiButton-sizeLarge {
+  min-height: 48px;
+  padding-inline: 20px;
+}
+.MuiButton-containedPrimary {
+  box-shadow: none;
+}
+.MuiButton-containedPrimary:hover {
+  box-shadow: none;
+  filter: brightness(.94);
+}
+.MuiButton-containedSecondary {
+  box-shadow: none;
+}
+.MuiButton-outlined {
+  border-color: var(--bn-control-border);
+}
+.MuiButton-outlined:hover {
+  border-color: var(--bn-control-hover-border);
+  background: var(--bn-hover-surface);
+}
+.MuiButton-text:hover,
+.MuiIconButton-root:hover {
+  background: var(--bn-hover-surface);
+}
+.MuiButton-root.Mui-disabled {
+  opacity: .58;
+}
+.MuiButton-root:focus-visible,
+.MuiIconButton-root:focus-visible,
+.MuiListItemButton-root:focus-visible,
+.MuiMenuItem-root:focus-visible,
+.MuiTab-root:focus-visible {
+  outline: none;
+  box-shadow: var(--bn-focus-ring);
+}
+
+/* Form controls: consistent dimensions, borders, labels and focus feedback. */
+.MuiOutlinedInput-root {
+  min-height: var(--bn-control-height);
+  border-radius: var(--bn-control-radius);
+}
+.MuiOutlinedInput-root .MuiOutlinedInput-notchedOutline {
+  border-color: var(--bn-control-border);
+}
+.MuiOutlinedInput-root:hover .MuiOutlinedInput-notchedOutline {
+  border-color: var(--bn-control-hover-border);
+}
+.MuiOutlinedInput-root.Mui-focused .MuiOutlinedInput-notchedOutline {
+  border-color: var(--bn-control-focus-border);
+  border-width: 2px;
+}
+.MuiOutlinedInput-root.Mui-focused {
+  box-shadow: var(--bn-focus-ring);
+}
+.MuiOutlinedInput-root.Mui-error .MuiOutlinedInput-notchedOutline {
+  border-color: var(--mui-palette-error-main, #C7795A);
+}
+.MuiOutlinedInput-root.Mui-disabled {
+  background: var(--mui-palette-action-disabledBackground);
+}
+.MuiInputBase-input::placeholder {
+  color: var(--mui-palette-text-secondary);
+  opacity: .72;
+}
+.MuiFormLabel-root {
+  font-weight: 500;
+}
+.MuiFormHelperText-root {
+  margin-inline: 2px;
+  line-height: 1.45;
+}
+.MuiFormHelperText-root.Mui-error {
+  font-weight: 500;
+}
+.MuiAutocomplete-paper,
+.MuiPopover-paper,
+.MuiMenu-paper {
+  border: 1px solid var(--bn-divider);
+  border-radius: 12px;
+  box-shadow: 0 8px 28px rgba(38, 53, 45, .12);
+}
+.MuiMenuItem-root,
+.MuiAutocomplete-option {
+  min-height: 40px;
+  border-radius: 8px;
+}
+.MuiMenuItem-root.Mui-selected,
+.MuiAutocomplete-option[aria-selected="true"] {
+  background: var(--bn-selected-surface);
+}
+
+/* Cards, panels and dialogs share the same surface language. */
+.MuiCard-root,
+.budgetnest-surface {
+  border-radius: var(--bn-card-radius);
+}
+.MuiDialog-paper {
+  border-radius: var(--bn-dialog-radius);
+  box-shadow: 0 18px 56px rgba(38, 53, 45, .18);
+}
+.MuiDialogTitle-root {
+  color: var(--mui-palette-text-primary);
+}
+.MuiDialogActions-root .MuiButton-root {
+  min-width: 88px;
+}
+.MuiPopover-paper,
+.MuiTooltip-tooltip {
+  border-radius: 10px;
+}
+
+/* Tables and list rows: clear hierarchy with restrained hover feedback. */
+.MuiTableHead-root .MuiTableCell-root {
+  font-weight: 700;
+  letter-spacing: .01em;
+}
+.MuiTableBody-root .MuiTableRow-root {
+  transition: background-color 140ms ease;
+}
+.MuiTableBody-root .MuiTableRow-root:hover {
+  background: var(--bn-hover-surface);
+}
+.MuiTableCell-root {
+  vertical-align: middle;
+}
+.MuiListItemButton-root {
+  border-radius: 10px;
+}
+.MuiTabs-root .MuiTab-root {
+  min-height: 44px;
+  text-transform: none;
+  font-weight: 600;
+}
+.MuiChip-root {
+  border-radius: 8px;
+  font-weight: 600;
+}
+
+/* Feedback elements use the same semantic palette as financial indicators. */
+.MuiAlert-root {
+  border-radius: 12px;
+}
+.MuiSnackbar-root .MuiAlert-root {
+  box-shadow: 0 8px 28px rgba(38, 53, 45, .14);
+}
+.MuiTooltip-tooltip {
+  font-size: .75rem;
+  line-height: 1.4;
+}
+.MuiBadge-badge {
+  font-weight: 700;
+}
+
+/* Responsive behavior: preserve usable controls and readable data on small screens. */
+@media (max-width: 600px) {
+  .MuiButton-root { min-height: 42px; }
+  .MuiButton-root.MuiButton-sizeSmall { min-height: 36px; }
+  .MuiDialog-paper {
+    border-radius: 14px;
+  }
+  .MuiTableCell-root {
+    white-space: nowrap;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .MuiButton-root,
+  .MuiIconButton-root,
+  .MuiTableBody-root .MuiTableRow-root {
+    transition: none !important;
+  }
+}
+
