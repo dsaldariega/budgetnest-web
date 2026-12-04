@@ -349,3 +349,63 @@ html[data-theme="dark"] {
   }
 }
 
+/* Choice controls, progress and filter controls complete the interaction system. */
+.MuiCheckbox-root,
+.MuiRadio-root,
+.MuiSwitch-root {
+  color: var(--mui-palette-text-secondary);
+}
+.MuiCheckbox-root.Mui-checked,
+.MuiRadio-root.Mui-checked {
+  color: var(--mui-palette-primary-main);
+}
+.MuiSwitch-switchBase.Mui-checked {
+  color: var(--mui-palette-primary-main);
+}
+.MuiSwitch-switchBase.Mui-checked + .MuiSwitch-track {
+  background-color: var(--mui-palette-primary-main);
+  opacity: .48;
+}
+.MuiSlider-root {
+  color: var(--mui-palette-primary-main);
+}
+.MuiSlider-thumb {
+  box-shadow: 0 1px 4px rgba(38, 53, 45, .18);
+}
+.MuiLinearProgress-root {
+  border-radius: 999px;
+  overflow: hidden;
+  background-color: var(--bn-light-sage);
+}
+html[data-theme="dark"] .MuiLinearProgress-root {
+  background-color: rgba(168, 198, 174, .18);
+}
+.MuiCircularProgress-root {
+  color: var(--mui-palette-primary-main);
+}
+.MuiToggleButtonGroup-root .MuiToggleButton-root {
+  min-height: 38px;
+  border-radius: 9px;
+}
+.MuiPaginationItem-root {
+  min-width: 36px;
+  height: 36px;
+}
+.MuiTablePagination-root .MuiInputBase-root {
+  min-height: 36px;
+}
+.MuiTablePagination-root .MuiSelect-select {
+  padding-block: 7px;
+}
+.MuiFormControlLabel-root .MuiFormControlLabel-label {
+  font-size: .875rem;
+  line-height: 1.45;
+}
+.MuiInputAdornment-root {
+  color: var(--mui-palette-text-secondary);
+}
+.MuiPickersDay-root.Mui-selected,
+.MuiDateCalendar-root .MuiPickersDay-root.Mui-selected {
+  background-color: var(--mui-palette-primary-main);
+}
+
