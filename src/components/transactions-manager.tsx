@@ -49,7 +49,7 @@ import {
   Tooltip,
   Typography,
 } from "@mui/material";
-import { listLocalAccounts, listLocalTransactions, saveLocalTransaction, saveLocalTransfer, updateLocalTransaction, removeLocalTransaction } from "@/database";
+import { listLocalAccounts, listLocalTransactions, saveLocalTransaction, saveLocalTransfer, updateLocalTransaction, removeLocalTransaction, recordLocalActivity } from "@/database";
 import { parseTransactionsCsv, serializeTransactionsCsv, type TransactionCsvRow } from "@/sync/transaction-csv";
 import { SuccessToast } from "@/components/success-toast";
 
@@ -654,9 +654,15 @@ export function TransactionsManager() {
           category: null,
           description: outgoing.description,
           transaction_date: outgoing.transaction_date,
-        });
+        }, false);
         imported += 2;
       }
+      await recordLocalActivity("data.transactions_imported", "transaction", crypto.randomUUID(), {
+        imported_count: imported,
+        ordinary_count: ordinary.length,
+        transfer_groups: transfers.size,
+        source: "CSV",
+      });
       setImportOpen(false);
       setImportRows([]);
       setImportErrors([]);
