@@ -215,7 +215,7 @@ export function ActivityManager() {
           </Typography>
         </Paper>
       </Box>
-      <Stack direction={{ xs: "column", md: "row" }} spacing={1.5}>
+      <Stack direction={{ xs: "column", md: "row" }} spacing={1.5} useFlexGap flexWrap="wrap" alignItems={{ xs: "stretch", md: "center" }}>
         <TextField
           size="small"
           placeholder="Search activity"

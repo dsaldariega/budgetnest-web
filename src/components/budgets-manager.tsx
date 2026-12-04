@@ -696,8 +696,8 @@ export function BudgetsManager() {
         </Paper>
       </Box>
       <Stack
-        direction={{ xs: "column", md: "row" }}
-        alignItems={{ xs: "stretch", md: "center" }}
+        direction={{ xs: "column", xl: "row" }}
+        alignItems={{ xs: "stretch", xl: "center" }}
         justifyContent="space-between"
         spacing={1.5}
       >
@@ -710,9 +710,11 @@ export function BudgetsManager() {
           </Typography>
         </Box>
         <Stack
-          direction={{ xs: "column", sm: "row" }}
+          direction="row"
           spacing={1}
-          alignItems={{ xs: "stretch", sm: "center" }}
+          useFlexGap
+          flexWrap="wrap"
+          alignItems="center"
           sx={{
             width: { xs: "100%", md: "auto" },
             "& > .MuiFormControl-root, & > .MuiTextField-root": {
