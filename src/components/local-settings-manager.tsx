@@ -7,7 +7,7 @@ import {
 } from "@mui/material";
 import {
   BackupRounded, CloudDownloadRounded, CloudUploadRounded, FolderOpenRounded,
-  PaletteRounded, SettingsRounded,
+  PaletteRounded, SettingsRounded, ComputerOutlined, LightModeOutlined, DarkModeOutlined, FileDownloadRounded,
 } from "@mui/icons-material";
 import { getLocalDatabase } from "@/database";
 import { useThemeMode } from "@/components/theme-provider";
@@ -185,13 +185,38 @@ export function LocalSettingsManager() {
             <ToggleButtonGroup
               exclusive
               value={preference}
-              onChange={(_, value) => { if (value) setPreference(value); }}
+              onChange={(_, value: "system" | "light" | "dark" | null) => { if (value) setPreference(value); }}
               size="small"
-              sx={{ alignSelf: "flex-start", flexWrap: "wrap" }}
+              aria-label="Appearance preference"
+              sx={{
+                alignSelf: { xs: "stretch", sm: "flex-start" },
+                p: 0.35,
+                gap: 0.25,
+                border: 1,
+                borderColor: "divider",
+                borderRadius: 1,
+                bgcolor: "action.hover",
+                "& .MuiToggleButtonGroup-grouped": {
+                  border: 0,
+                  borderRadius: "8px !important",
+                  mx: 0,
+                  px: { xs: 1, sm: 1.25 },
+                  py: 0.65,
+                  color: "text.secondary",
+                  flex: { xs: 1, sm: "initial" },
+                  gap: 0.75,
+                  textTransform: "none",
+                },
+                "& .Mui-selected": {
+                  bgcolor: "background.paper !important",
+                  color: "primary.main",
+                  boxShadow: 1,
+                },
+              }}
             >
-              <ToggleButton value="light">Light</ToggleButton>
-              <ToggleButton value="dark">Dark</ToggleButton>
-              <ToggleButton value="system">System</ToggleButton>
+              <ToggleButton value="system" aria-label="Use system appearance"><ComputerOutlined fontSize="small" />System</ToggleButton>
+              <ToggleButton value="light" aria-label="Use light appearance"><LightModeOutlined fontSize="small" />Light</ToggleButton>
+              <ToggleButton value="dark" aria-label="Use dark appearance"><DarkModeOutlined fontSize="small" />Dark</ToggleButton>
             </ToggleButtonGroup>
           </Stack>
         </Paper>
@@ -229,7 +254,7 @@ export function LocalSettingsManager() {
                     disabled={exportingBackup || importingBackup}
                     sx={{ minWidth: 0 }}
                   >
-                    {exportingBackup ? "Preparing…" : "Back up"}
+                    {exportingBackup ? "Preparing…" : "Export data"}
                   </Button>
                   <Button
                     fullWidth
@@ -239,8 +264,20 @@ export function LocalSettingsManager() {
                     disabled={exportingBackup || importingBackup}
                     sx={{ minWidth: 0 }}
                   >
-                    Restore
+                    Import data
                     <input hidden type="file" accept=".json,application/json" onChange={chooseFullBackup} />
+                  </Button>
+                </Stack>
+                <Stack direction={{ xs: "column", sm: "row" }} spacing={1}>
+                  <Button fullWidth variant="text" color="inherit" startIcon={<FileDownloadRounded />} onClick={() => downloadBackup("budgetnest-import-template.json", {
+                    format: "budgetnest.sync-snapshot", protocolVersion: 1, schemaVersion: 1,
+                    exportedAt: new Date().toISOString(), deviceId: "replace-with-a-unique-device-id",
+                    collections: { accounts: [], categories: [], recurring_rules: [], transactions: [], budgets: [], savings_goals: [], goal_contributions: [], subscriptions: [], subscription_payments: [], loans: [], loan_payments: [], activity_logs: [], app_settings: [] },
+                  })}>
+                    Download template
+                  </Button>
+                  <Button fullWidth variant="text" color="inherit" startIcon={<FileDownloadRounded />} component="a" href="/templates/budgetnest-sample-data.json" download>
+                    Download sample data
                   </Button>
                 </Stack>
               </Stack>
@@ -250,7 +287,7 @@ export function LocalSettingsManager() {
           </Stack>
 
           <Alert severity="warning">
-            Portable JSON backups are not encrypted. Anyone with access to a backup file can read your financial records. Store backup files securely. Restores are permitted only into an empty BudgetNest workspace.
+            Portable JSON backups are not encrypted. Anyone with access to a backup file can read your financial records. Store backup files securely. Device restores are currently supported only into an empty BudgetNest workspace.
           </Alert>
           <Typography variant="caption" color="text.secondary">
             {totalRecords.toLocaleString()} records currently stored on this device across {Object.keys(recordCounts).length} collections. Backups include supported accounts, transactions, budgets, goals, recurring schedules, subscriptions, loans, payments, activity history, and portable preferences.
@@ -264,7 +301,7 @@ export function LocalSettingsManager() {
         fullWidth
         maxWidth="sm"
       >
-        <DialogTitle fontWeight={700}>Import BudgetNest backup?</DialogTitle>
+        <DialogTitle fontWeight={700}>Import BudgetNest data?</DialogTitle>
         <DialogContent>
           <Typography color="text.secondary">
             {pendingBackupFile
@@ -285,7 +322,7 @@ export function LocalSettingsManager() {
             disabled={importingBackup || !pendingBackupFile}
             startIcon={importingBackup ? <CircularProgress size={16} color="inherit" /> : <BackupRounded />}
           >
-            {importingBackup ? "Restoring…" : "Restore backup"}
+            {importingBackup ? "Importing…" : "Import data"}
           </Button>
         </DialogActions>
       </Dialog>

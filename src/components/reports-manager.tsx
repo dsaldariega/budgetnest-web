@@ -141,6 +141,7 @@ export function ReportsManager() {
       </Stack>
 
       {error && <Alert severity="error" onClose={() => setError("")}>{error}</Alert>}
+      <Box sx={{ width: "100%", maxWidth: 1320, mx: "auto", display: "flex", flexDirection: "column", gap: 2.5 }}>
       {loading && !report ? (
         <Paper variant="outlined" sx={{ minHeight: 260, display: "grid", placeItems: "center", borderRadius: 1.5 }}>
           <CircularProgress size={28} />
@@ -162,7 +163,7 @@ export function ReportsManager() {
               <Button variant="contained" href="/transactions">Add transaction</Button>
             </Paper>
           ) : (
-            <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", md: "repeat(2,minmax(0,1fr))", xl: "repeat(3,minmax(0,1fr))" }, gap: 2 }}>
+            <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", sm: "repeat(2,minmax(0,1fr))", xl: "repeat(3,minmax(0,1fr))" }, gap: 2 }}>
               {report.summary.map((item) => (
                 <Card key={item.currency} variant="outlined" sx={{ borderRadius: 1.5 }}>
                   <CardContent sx={{ p: 2.5, "&:last-child": { pb: 2.5 } }}>
@@ -194,7 +195,8 @@ export function ReportsManager() {
             </Box>
           )}
 
-          <Paper variant="outlined" sx={{ p: { xs: 2, sm: 2.5 }, borderRadius: 1.5 }}>
+          <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", lg: "repeat(2,minmax(0,1fr))" }, gap: 2 }}>
+          <Paper variant="outlined" sx={{ p: { xs: 2, sm: 2.5 }, borderRadius: 1.5, minWidth: 0 }}>
             <Typography variant="h6" fontWeight={750}>Expense breakdown</Typography>
             <Typography variant="caption" color="text.secondary">Actual outflows grouped by category and currency.</Typography>
             {report.categories.length === 0 ? (
@@ -226,7 +228,7 @@ export function ReportsManager() {
             )}
           </Paper>
 
-          <Paper variant="outlined" sx={{ p: { xs: 2, sm: 2.5 }, borderRadius: 1.5 }}>
+          <Paper variant="outlined" sx={{ p: { xs: 2, sm: 2.5 }, borderRadius: 1.5, minWidth: 0 }}>
             <Typography variant="h6" fontWeight={750}>Monthly trend</Typography>
             <Typography variant="caption" color="text.secondary">
               Year-to-date income and expenses, shown separately by currency.
@@ -266,8 +268,10 @@ export function ReportsManager() {
               </Stack>
             )}
           </Paper>
+          </Box>
         </>
       )}
+      </Box>
     </Stack>
   );
 }

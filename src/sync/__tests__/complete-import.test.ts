@@ -1,10 +1,12 @@
 import "fake-indexeddb/auto";
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import Dexie from "dexie";
 import { closeLocalDatabase, getLocalDatabase } from "../../database/local-database";
 import { createCompleteWebCanonicalSnapshot } from "../complete-adapters";
 import { restoreCompleteWebCanonicalSnapshot } from "../complete-import";
+import { validateCanonicalSnapshot, type CanonicalSnapshot } from "../contract";
 
 test("canonical restore round-trips representative web data", async () => {
   Object.defineProperty(globalThis, "window", { value: { dispatchEvent() {} }, configurable: true });
@@ -137,6 +139,29 @@ test("canonical restore round-trips every supported business collection and tran
   assert.equal((await restored.subscriptionPayments.get("subscription-payment-1"))?.paid_date,"2026-12-02");
   assert.equal((await restored.activity.get("activity-1"))?.action,"transaction.created");
   assert.equal((await restored.settings.get("defaultCurrency"))?.value,"PHP");
+  await closeLocalDatabase();
+  await Dexie.delete("BudgetNest");
+});
+
+
+test("downloadable sample backup validates and restores a populated workspace", async () => {
+  Object.defineProperty(globalThis, "window", { value: { dispatchEvent() {} }, configurable: true });
+  const sample = JSON.parse(readFileSync("public/templates/budgetnest-sample-data.json", "utf8")) as CanonicalSnapshot;
+  assert.doesNotThrow(() => validateCanonicalSnapshot(sample));
+  assert.equal(sample.collections.transactions?.length, 30);
+  assert.equal(sample.collections.accounts?.length, 3);
+  await closeLocalDatabase();
+  await Dexie.delete("BudgetNest");
+  await restoreCompleteWebCanonicalSnapshot(sample);
+  const db = getLocalDatabase();
+  assert.equal(await db.accounts.count(), 3);
+  assert.equal(await db.transactions.count(), 30);
+  assert.equal(await db.categories.count(), 8);
+  assert.equal(await db.budgets.count(), 3);
+  assert.equal(await db.goals.count(), 3);
+  assert.equal(await db.recurring_rules.count(), 3);
+  assert.equal(await db.subscriptions.count(), 2);
+  assert.equal(await db.loans.count(), 1);
   await closeLocalDatabase();
   await Dexie.delete("BudgetNest");
 });
