@@ -1010,16 +1010,64 @@ export function TransactionsManager() {
           </Button>
           <Button size="small" color="inherit" variant="text" startIcon={<FileDownloadRounded />} disabled={activeAccounts.length === 0} onClick={() => {
             const account = activeAccounts[0];
-            const date = todayLocal();
-            const sampleRows: TransactionCsvRow[] = [
-              { id: crypto.randomUUID(), account_id: account.id, transaction_type: "expense", amount: 185, category: "Food & dining", description: "Sample lunch expense", transaction_date: date, transfer_group_id: null, transfer_direction: null },
-              { id: crypto.randomUUID(), account_id: account.id, transaction_type: "expense", amount: 250, category: "Transportation", description: "Sample transport expense", transaction_date: date, transfer_group_id: null, transfer_direction: null },
-              { id: crypto.randomUUID(), account_id: account.id, transaction_type: "income", amount: 1500, category: "Salary", description: "Sample income", transaction_date: date, transfer_group_id: null, transfer_direction: null },
+            const sampleCount = 1500;
+            const expenseCategories = [
+              "Food & dining", "Groceries", "Transportation", "Housing",
+              "Bills & utilities", "Shopping", "Health", "Education",
+              "Entertainment", "Travel", "Personal care", "Family", "Other expense",
             ];
-            downloadCsvFile("budgetnest-transactions-sample.csv", sampleRows);
-            setNotice(`Sample CSV created for your ${account.name} account. Review the rows before importing.`);
+            const incomeCategories = [
+              "Salary", "Business", "Freelance", "Investment", "Gift", "Other income",
+            ];
+            const expenseDescriptions = [
+              "Lunch", "Weekly groceries", "Fuel", "Electricity bill",
+              "Online purchase", "Pharmacy", "Internet bill", "Household supplies",
+              "Transport fare", "Dining out", "School expenses", "Monthly rent",
+              "Streaming subscription", "Medical checkup", "Personal purchase",
+            ];
+            const incomeDescriptions = [
+              "Monthly salary", "Freelance project", "Business revenue",
+              "Cashback", "Investment return", "Side income", "Gift received",
+            ];
+            const today = new Date();
+            const seed = (value: number) => {
+              const x = Math.sin(value * 127.1 + 311.7) * 43758.5453;
+              return x - Math.floor(x);
+            };
+            const sampleRows: TransactionCsvRow[] = Array.from(
+              { length: sampleCount },
+              (_, index) => {
+                const isIncome = seed(index + 1) < 0.22;
+                const categoryList = isIncome ? incomeCategories : expenseCategories;
+                const descriptionList = isIncome ? incomeDescriptions : expenseDescriptions;
+                const dayOffset = Math.floor(seed(index + 101) * 365);
+                const transactionDate = new Date(today);
+                transactionDate.setDate(today.getDate() - dayOffset);
+                const transactionType = isIncome ? "income" : "expense";
+                const amount = isIncome
+                  ? Math.round((700 + seed(index + 201) * 64000) * 100) / 100
+                  : Math.round((35 + seed(index + 201) * 12500) * 100) / 100;
+                return {
+                  id: crypto.randomUUID(),
+                  account_id: account.id,
+                  transaction_type: transactionType,
+                  amount,
+                  category: categoryList[Math.floor(seed(index + 301) * categoryList.length)],
+                  description: descriptionList[Math.floor(seed(index + 401) * descriptionList.length)],
+                  transaction_date: [
+                    transactionDate.getFullYear(),
+                    String(transactionDate.getMonth() + 1).padStart(2, "0"),
+                    String(transactionDate.getDate()).padStart(2, "0"),
+                  ].join("-"),
+                  transfer_group_id: null,
+                  transfer_direction: null,
+                };
+              },
+            );
+            downloadCsvFile("budgetnest-transactions-sample-1500.csv", sampleRows);
+            setNotice(`Generated ${sampleRows.length.toLocaleString()} sample transactions for your ${account.name} account. Review the CSV before importing.`);
           }} sx={{ minHeight: 40 }}>
-            Sample CSV
+            Sample CSV (1,500)
           </Button>
           <input ref={fileInputRef} type="file" accept=".csv,text/csv" hidden onChange={handleImportFile} />
         </Stack>
