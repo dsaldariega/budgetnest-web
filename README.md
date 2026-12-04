@@ -1,41 +1,85 @@
 # BudgetNest
 
-BudgetNest is a local-first personal finance workspace built with Next.js, React, TypeScript, Material UI, and IndexedDB (Dexie).
+**BudgetNest** is a local-first personal finance workspace for organizing accounts, tracking cash flow, planning budgets, and monitoring savings and recurring commitments.
+
+The web app is built with **Next.js, React, TypeScript, Material UI, and IndexedDB (Dexie)**. Financial records are stored in the browser on the device where you use the app. A BudgetNest account or hosted financial-data backend is not required for normal use.
 
 ## Features
 
-- Dashboard, accounts, income, expenses, and paired transfers
-- Budgets, reports, savings goals and contribution history
-- Loans, repayments, subscriptions, and recurring schedules
-- Local activity history and notifications
-- CSV transaction import/export and complete versioned JSON backups
-- Light, dark, and system appearance preferences
-- Optional Google Drive backup; not required for normal app use
+- **Dashboard** — review account balances, cash flow, spending, budget progress, savings goals, and recent activity.
+- **Accounts** — organize cash, bank, e-wallet, credit, and investment accounts, each with its own currency and balance.
+- **Transactions** — record income and expenses, filter transaction history, and manage paired transfers between accounts.
+- **Budgets** — set category limits for an account and track weekly, monthly, yearly, or custom periods.
+- **Savings goals** — set targets and track contributions and progress.
+- **Loans** — maintain loan details, estimated installments, outstanding principal, and repayment history.
+- **Subscriptions** — track recurring services, billing dates, payments, and renewal status.
+- **Recurring schedules** — manage planned transactions and explicitly generate entries when they are due. Schedules do not create transactions automatically.
+- **Reports** — review income, expenses, net cash flow, category breakdowns, and monthly trends. Each currency is reported separately; no foreign-exchange conversion is applied.
+- **Activity and notifications** — review local activity history and in-app feedback.
+- **Import and export** — import/export supported transaction CSV files and create or restore complete versioned JSON backups.
+- **Appearance** — choose light, dark, or system appearance.
 
-## Architecture
+## Data storage and privacy
 
-The web app stores financial data in the browser using IndexedDB. Normal use requires no BudgetNest account, Express API, Supabase project, or remote financial database. The mobile counterpart uses local SQLite. Optional Drive backup is an external backup transport, not the app's runtime database.
+- The browser's **IndexedDB** database is the source of truth for web financial records.
+- Normal app workflows do not require an Express API, Supabase project, BudgetNest-hosted financial database, or mandatory user account.
+- Data is local to the browser profile and device. Clearing browser site data, losing the browser profile, or losing the device can remove records.
+- BudgetNest does not connect to banks or e-wallets, fetch balances automatically, or initiate payments.
+- Keep regular backups in a private, secure location.
 
-Browser storage is tied to the browser profile and device. Clearing site data or losing the device can remove local records. Export backups regularly and protect exported files.
+### Backups and Google Drive
+
+BudgetNest supports portable, versioned JSON backups and a separate CSV workflow for transaction portability.
+
+Optional Google Drive backup is **user-initiated** and stores dated backup files in a normal, user-visible BudgetNest folder in the user's Google Drive. It is a backup destination—not a live database or synchronization service.
+
+Important limitations:
+
+- JSON backups are **not encrypted**. Anyone who obtains an unprotected backup file may be able to read its financial records.
+- Drive backup is not automatic, scheduled, or live synchronization.
+- Drive restore validates and previews the selected backup and currently requires an empty local web workspace.
+- Disconnecting Google Drive does not delete local browser data.
+- Mobile SQLite backup/restore parity is not implied by the web Drive workflow.
+
+## Tech stack
+
+- Next.js 16 and React 19
+- TypeScript
+- Material UI (MUI) and Emotion
+- Dexie / IndexedDB for browser persistence
+- Node.js test runner with `tsx` and `fake-indexeddb` for local/domain/database tests
 
 ## Getting started
 
-Requirements: Node.js 20.9+ and npm.
+### Requirements
+
+- Node.js **20.9 or later**
+- npm
+
+### Install and run
 
 ```bash
 git clone https://github.com/dsaldariega/budgetnest-web.git
 cd budgetnest-web
-npm install
+npm ci
 npm run dev
 ```
 
-Open http://localhost:3000.
+Open [http://localhost:3000](http://localhost:3000).
 
-Only set `NEXT_PUBLIC_GOOGLE_DRIVE_CLIENT_ID` if you intend to configure optional Google Drive backup. No API or Supabase environment variables are required.
+### Optional Google Drive configuration
+
+Google Drive backup is optional. To configure it, provide a Google OAuth client ID:
+
+```env
+NEXT_PUBLIC_GOOGLE_DRIVE_CLIENT_ID=your_google_oauth_client_id
+```
+
+Add the variable to a local `.env.local` file for development or to the deployment environment. Do not commit secrets or private credentials. The app's ordinary local financial workflows do not depend on this setting.
 
 ## Validation
 
-Run from the repository root:
+Run these commands from the repository root:
 
 ```bash
 npm test
@@ -44,17 +88,44 @@ npm run lint
 npm run build
 ```
 
+On Windows PowerShell, use `npm.cmd` if the local execution policy blocks the `npm.ps1` script:
+
+```powershell
+npm.cmd test
+npm.cmd run typecheck
+npm.cmd run lint
+npm.cmd run build
+```
+
+A successful source update or CI trigger alone does not establish that the app has passed these checks. Also manually verify key workflows, backup/restore behavior, and desktop/mobile layouts in a running browser.
+
 ## Project structure
 
-- `src/` — Next.js application, features, domain logic, and local database
-- `docs/architecture/` — architecture decisions and phase notes
-- `package.json` — root application scripts and dependencies
+```
+src/
+  app/                 Next.js routes and global styles
+  components/           Page managers and shared UI components
+  database/             IndexedDB schema and repositories
+  domain/                Framework-independent financial rules
+  sync/                  Portable data and backup adapters
+docs/
+  architecture/          Architecture decisions, audits, and phase notes
+```
+
+Other important files:
+
+- `package.json` — scripts and dependencies
 - `package-lock.json` — reproducible npm dependency lockfile
+- `next.config.ts` — Next.js configuration
+- `tsconfig.json` — TypeScript configuration
 
 ## Development workflow
 
 - `dev` is the development branch.
 - `main` is reserved for production.
-- Keep one commit per implementation phase.
+- Keep implementation work and verification on `dev`; promote to `main` only when explicitly approved.
+- Prefer one focused commit per implementation phase.
 
-BudgetNest is a personal finance tracking tool, not a bank or financial institution. Verify financial records independently and do not store banking credentials in the app.
+## Important note
+
+BudgetNest is a personal finance tracking tool, not a bank or financial institution. It does not provide financial, tax, or investment advice. Verify important records independently and never store banking passwords, card PINs, or other banking credentials in the app.
