@@ -294,11 +294,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             display: "grid",
             placeItems: "center",
             background:
-              "linear-gradient(145deg, #EF5350 0%, #D32F2F 58%, #B71C1C 100%)",
+              "linear-gradient(145deg, #F29A83 0%, #E76F51 58%, #C9563D 100%)",
             color: "primary.contrastText",
             fontWeight: 700,
             fontSize: { xs: 18, sm: 20 },
-            boxShadow: "0 3px 10px rgba(211,47,47,0.16)",
+            boxShadow: "0 3px 10px rgba(231,111,81,0.22)",
           }}
         >
           <AccountBalanceWalletRounded sx={{ fontSize: { xs: 21, sm: 23 } }} />
