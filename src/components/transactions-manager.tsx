@@ -44,6 +44,7 @@ import {
   TableContainer,
   TableHead,
   TableRow,
+  TablePagination,
   TextField,
   Tooltip,
   Typography,
@@ -389,6 +390,8 @@ export function TransactionsManager() {
   const [typeFilter, setTypeFilter] = useState("all");
   const [accountFilter, setAccountFilter] = useState("all");
   const [monthFilter, setMonthFilter] = useState("all");
+  const [page, setPage] = useState(0);
+  const [rowsPerPage, setRowsPerPage] = useState(100);
   const [importOpen, setImportOpen] = useState(false);
   const [importRows, setImportRows] = useState<TransactionCsvRow[]>([]);
   const [importErrors, setImportErrors] = useState<string[]>([]);
@@ -684,6 +687,8 @@ export function TransactionsManager() {
       (!search || text.includes(search.toLowerCase()))
     );
   });
+  const pageCount = Math.max(1, Math.ceil(filtered.length / rowsPerPage));
+  const paginatedFiltered = filtered.slice(page * rowsPerPage, (page + 1) * rowsPerPage);
   const months = Array.from(
     new Set(transactions.map((t) => t.transaction_date.slice(0, 7))),
   )
@@ -911,7 +916,7 @@ export function TransactionsManager() {
               size="small"
               placeholder="Search transactions"
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
+              onChange={(e) => { setSearch(e.target.value); setPage(0); }}
               InputProps={{
                 startAdornment: (
                   <InputAdornment position="start">
@@ -926,7 +931,7 @@ export function TransactionsManager() {
               size="small"
               label="Type"
               value={typeFilter}
-              onChange={(e) => setTypeFilter(e.target.value)}
+              onChange={(e) => { setTypeFilter(e.target.value); setPage(0); }}
               sx={{ minWidth: { sm: 125 } }}
             >
               <MenuItem value="all">All types</MenuItem>
@@ -939,7 +944,7 @@ export function TransactionsManager() {
               size="small"
               label="Account"
               value={accountFilter}
-              onChange={(e) => setAccountFilter(e.target.value)}
+              onChange={(e) => { setAccountFilter(e.target.value); setPage(0); }}
               sx={{ minWidth: { sm: 150 } }}
             >
               <MenuItem value="all">All accounts</MenuItem>
@@ -954,7 +959,7 @@ export function TransactionsManager() {
               size="small"
               label="Month"
               value={monthFilter}
-              onChange={(e) => setMonthFilter(e.target.value)}
+              onChange={(e) => { setMonthFilter(e.target.value); setPage(0); }}
               sx={{ minWidth: { sm: 145 } }}
             >
               <MenuItem value="all">All time</MenuItem>
@@ -973,6 +978,7 @@ export function TransactionsManager() {
                       setTypeFilter("all");
                       setAccountFilter("all");
                       setMonthFilter("all");
+                      setPage(0);
                     }}
                     disabled={!search && typeFilter === "all" && accountFilter === "all" && monthFilter === "all"}
                     aria-label="Clear transaction filters"
@@ -1145,7 +1151,7 @@ export function TransactionsManager() {
       ) : (
         <>
           <Box sx={{ display: { xs: "grid", sm: "none" }, gap: 1.25 }}>
-            {filtered.map((t) => {
+            {paginatedFiltered.map((t) => {
               const account = accountById.get(t.account_id);
               const isTransfer = t.transaction_type === "transfer";
               const isIncoming = t.transaction_type === "income" || (isTransfer && t.transfer_direction === "in");
@@ -1198,7 +1204,7 @@ export function TransactionsManager() {
                 </TableRow>
               </TableHead>
               <TableBody>
-                {filtered.map((t) => {
+                {paginatedFiltered.map((t) => {
                   const account = accountById.get(t.account_id);
                   const isTransfer = t.transaction_type === "transfer";
                   const label = isTransfer ? (t.transfer_direction === "out" ? "Transfer out" : "Transfer in") : t.transaction_type;
@@ -1229,8 +1235,29 @@ export function TransactionsManager() {
               </TableBody>
             </Table>
           </TableContainer>
+          <TablePagination
+            component="div"
+            count={filtered.length}
+            page={Math.min(page, pageCount - 1)}
+            onPageChange={(_, nextPage) => setPage(nextPage)}
+            rowsPerPage={rowsPerPage}
+            onRowsPerPageChange={(event) => {
+              setRowsPerPage(Number(event.target.value));
+              setPage(0);
+            }}
+            rowsPerPageOptions={[50, 100, 250]}
+            labelRowsPerPage="Rows per page:"
+            sx={{
+              borderTop: 1,
+              borderColor: "divider",
+              ".MuiTablePagination-toolbar": {
+                minHeight: 56,
+                px: { xs: 0, sm: 2 },
+                flexWrap: "wrap",
+              },
+            }}
+          />
         </>
-      )}
       <Dialog open={importOpen} onClose={() => !importing && setImportOpen(false)} fullWidth maxWidth="sm">
         <DialogTitle fontWeight={700}>Import BudgetNest CSV</DialogTitle>
         <DialogContent>
