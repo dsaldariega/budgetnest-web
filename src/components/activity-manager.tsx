@@ -26,6 +26,7 @@ import {
   TableContainer,
   TableHead,
   TableRow,
+  TablePagination,
   TextField,
   Typography,
 } from "@mui/material";
@@ -124,6 +125,8 @@ export function ActivityManager() {
   const [search, setSearch] = useState("");
   const [entityFilter, setEntityFilter] = useState("all");
   const [periodFilter, setPeriodFilter] = useState("30");
+  const [page, setPage] = useState(0);
+  const [rowsPerPage, setRowsPerPage] = useState(100);
   const loadSequence = useRef(0);
 
   const load = useCallback(async () => {
@@ -132,7 +135,7 @@ export function ActivityManager() {
       const rows = await listLocalActivity({
         days: periodFilter === "all" ? undefined : Number(periodFilter),
         entityType: entityFilter === "all" ? undefined : entityFilter,
-        limit: 500,
+        limit: 5000,
       });
       if (requestId !== loadSequence.current) return;
       setError("");
@@ -160,6 +163,8 @@ export function ActivityManager() {
       .toLowerCase();
     return !search || text.includes(search.toLowerCase());
   });
+  const pageCount = Math.max(1, Math.ceil(filtered.length / rowsPerPage));
+  const paginatedFiltered = filtered.slice(page * rowsPerPage, (page + 1) * rowsPerPage);
   const todayCount = items.filter(
     (item) =>
       new Date(item.created_at).toDateString() === new Date().toDateString(),
@@ -220,7 +225,7 @@ export function ActivityManager() {
           size="small"
           placeholder="Search activity"
           value={search}
-          onChange={(e) => setSearch(e.target.value)}
+          onChange={(e) => { setSearch(e.target.value); setPage(0); }}
           fullWidth
           InputProps={{
             startAdornment: (
@@ -236,7 +241,7 @@ export function ActivityManager() {
           size="small"
           label="Activity type"
           value={entityFilter}
-          onChange={(e) => setEntityFilter(e.target.value)}
+          onChange={(e) => { setEntityFilter(e.target.value); setPage(0); }}
           sx={{ minWidth: { md: 180 } }}
         >
           <MenuItem value="all">All activity</MenuItem>
@@ -259,7 +264,7 @@ export function ActivityManager() {
           size="small"
           label="Date range"
           value={periodFilter}
-          onChange={(e) => setPeriodFilter(e.target.value)}
+          onChange={(e) => { setPeriodFilter(e.target.value); setPage(0); }}
           sx={{ minWidth: { md: 160 } }}
         >
           <MenuItem value="7">Last 7 days</MenuItem>
@@ -331,7 +336,7 @@ export function ActivityManager() {
               </TableRow>
             </TableHead>
             <TableBody>
-              {filtered.map((item) => (
+              {paginatedFiltered.map((item) => (
                 <TableRow key={item.id} hover>
                   <TableCell>
                     <Stack direction="row" alignItems="center" spacing={1.2}>
@@ -371,8 +376,19 @@ export function ActivityManager() {
           </Table>
         </TableContainer>
       )}
+      {!loading && filtered.length > 0 && <TablePagination
+        component={Paper}
+        count={filtered.length}
+        page={Math.min(page, pageCount - 1)}
+        onPageChange={(_, nextPage) => setPage(nextPage)}
+        rowsPerPage={rowsPerPage}
+        onRowsPerPageChange={(event) => { setRowsPerPage(Number(event.target.value)); setPage(0); }}
+        rowsPerPageOptions={[50, 100, 250]}
+        labelRowsPerPage="Rows per page:"
+        sx={{ border: 1, borderColor: "divider", borderRadius: 1.5, ".MuiTablePagination-toolbar": { minHeight: 56, px: { xs: 1, sm: 2 }, flexWrap: "wrap" } }}
+      />}
       <Typography variant="caption" color="text.secondary">
-        Showing up to 500 recent records. Activity history is private to your
+        Showing up to 5,000 recent records. Activity history is private to your
         account.
       </Typography>
     </Stack>
