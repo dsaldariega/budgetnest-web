@@ -124,7 +124,7 @@ export async function removeLocalTransaction(id: string) {
   await new LocalRepository(db.transactions).remove(id);
   await recordLocalActivity("transaction.deleted", "transaction", id, { amount: existing.amount });
 }
-export async function saveLocalTransfer(input: Omit<TransactionInput, "id" | "transfer_direction" | "transfer_group_id"> & { destinationAccountId: string }) {
+export async function saveLocalTransfer(input: Omit<TransactionInput, "id" | "transfer_direction" | "transfer_group_id"> & { destinationAccountId: string }, recordActivity = true) {
   const db = getLocalDatabase();
   assertPositiveTransactionAmount(input.amount);
   assertValidTransactionDate(input.transaction_date);
@@ -145,7 +145,7 @@ export async function saveLocalTransfer(input: Omit<TransactionInput, "id" | "tr
   const source: TransactionRecord = { ...common, id: newId(), createdAt: now, updatedAt: now, transfer_group_id: groupId, transfer_direction: "out" };
   const destination: TransactionRecord = { ...common, id: newId(), account_id: destinationAccountId, createdAt: now, updatedAt: now, transfer_group_id: groupId, transfer_direction: "in" };
   await db.transaction("rw", db.transactions, async () => { await db.transactions.bulkPut([source, destination]); });
-  await recordLocalActivity("transaction.transfer_created", "transaction", groupId, { amount: source.amount, transfer_group_id: groupId });
+  if (recordActivity) await recordLocalActivity("transaction.transfer_created", "transaction", groupId, { amount: source.amount, transfer_group_id: groupId });
   return { source, destination };
 }
 
