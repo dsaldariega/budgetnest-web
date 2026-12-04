@@ -260,18 +260,18 @@ export function ReportsManager() {
                         {rows.map((item) => (
                           <Box key={item.month}>
                             <Typography variant="caption" color="text.secondary">{monthLabel(item.month)}</Typography>
-                            <Stack direction="row" spacing={1} alignItems="center" mt={0.5}>
-                              <Box sx={{ flex: 1, minWidth: 0 }}>
+                            <Box sx={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) max-content", alignItems: "center", columnGap: 1, width: "100%", mt: 0.5 }}>
+                              <Box sx={{ minWidth: 0, width: "100%" }}>
                                 <LinearProgress color="success" variant="determinate" value={item.income / max * 100} sx={{ height: 8, borderRadius: 5 }} />
                               </Box>
-                              <Typography variant="caption" color="success.main" sx={{ width: { xs: 112, sm: 128 }, flexShrink: 0, whiteSpace: "nowrap", textAlign: "left" }}>{money(item.income, currency)}</Typography>
-                            </Stack>
-                            <Stack direction="row" spacing={1} alignItems="center" mt={0.5}>
-                              <Box sx={{ flex: 1, minWidth: 0 }}>
+                              <Typography variant="caption" color="success.main" sx={{ whiteSpace: "nowrap", textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{money(item.income, currency)}</Typography>
+                            </Box>
+                            <Box sx={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) max-content", alignItems: "center", columnGap: 1, width: "100%", mt: 0.5 }}>
+                              <Box sx={{ minWidth: 0, width: "100%" }}>
                                 <LinearProgress color="error" variant="determinate" value={item.expenses / max * 100} sx={{ height: 8, borderRadius: 5 }} />
                               </Box>
-                              <Typography variant="caption" color="error.main" sx={{ width: { xs: 112, sm: 128 }, flexShrink: 0, whiteSpace: "nowrap", textAlign: "left" }}>{money(item.expenses, currency)}</Typography>
-                            </Stack>
+                              <Typography variant="caption" color="error.main" sx={{ whiteSpace: "nowrap", textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{money(item.expenses, currency)}</Typography>
+                            </Box>
                           </Box>
                         ))}
                       </Stack>
