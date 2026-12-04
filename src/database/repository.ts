@@ -363,7 +363,7 @@ export async function listLocalActivity(options: { entityType?: string; days?: n
     .filter(row => !options.entityType || row.entity_type === options.entityType)
     .filter(row => cutoff === null || Date.parse(row.created_at) >= cutoff)
     .sort((a, b) => b.created_at.localeCompare(a.created_at))
-    .slice(0, Math.min(Math.max(options.limit ?? 500, 1), 500));
+    .slice(0, Math.min(Math.max(options.limit ?? 1000, 1), 5000));
 }
 export async function listLocalBudgets(includeDeleted = false) {
   return new LocalRepository(getLocalDatabase().budgets).list(includeDeleted);
