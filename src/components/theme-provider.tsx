@@ -281,7 +281,7 @@ export function ThemeProvider({
               borderColor: dark ? "rgba(255,255,255,0.18)" : "rgba(15,23,42,0.16)",
               "&.Mui-selected": {
                 color: "primary.main",
-                backgroundColor: dark ? "rgba(239,83,80,0.16)" : "rgba(211,47,47,0.08)",
+                backgroundColor: dark ? "rgba(79,179,168,0.16)" : "rgba(22,140,131,0.09)",
               },
             },
           },
