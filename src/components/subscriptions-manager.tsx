@@ -10,7 +10,7 @@ import {
 import {
   Alert, Avatar, Box, Button, Chip, CircularProgress, Dialog, DialogActions,
   DialogContent, DialogTitle, Divider, IconButton, Menu, MenuItem, Paper,
-  Stack, Table, TableBody, TableCell, TableContainer, TableHead, TableRow,
+  Stack, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, TablePagination,
   TextField, Tooltip, Typography,
 } from "@mui/material";
 import { listLocalAccounts, listLocalSubscriptions, listLocalSubscriptionPayments, saveLocalSubscription, updateLocalSubscription, removeLocalSubscription, saveLocalSubscriptionPayment, removeLocalSubscriptionPayment } from "@/database";
@@ -137,6 +137,9 @@ export function SubscriptionsManager() {
   const [search, setSearch] = useState("");
   const [accountFilter, setAccountFilter] = useState("all");
   const [statusFilter, setStatusFilter] = useState("all");
+  const [page, setPage] = useState(0);
+  const [rowsPerPage, setRowsPerPage] = useState(100);
+  const [historyPage, setHistoryPage] = useState(0);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
 
@@ -277,6 +280,8 @@ export function SubscriptionsManager() {
     (statusFilter === "all" || (statusFilter === "active" ? subscription.is_active : !subscription.is_active)) &&
     (!search || [subscription.name, subscription.category, accountById.get(subscription.account_id)?.name].join(" ").toLowerCase().includes(search.toLowerCase()))
   );
+  const pageCount = Math.max(1, Math.ceil(filtered.length / rowsPerPage));
+  const paginatedFiltered = filtered.slice(page * rowsPerPage, (page + 1) * rowsPerPage);
   const active = subscriptions.filter(s => s.is_active);
   const dueSoon = active.filter(s => { const days = daysUntil(s.next_billing_date); return days >= 0 && days <= 7; });
   const overdue = active.filter(s => daysUntil(s.next_billing_date) < 0);
@@ -288,6 +293,7 @@ export function SubscriptionsManager() {
   });
   const monthlyEstimate = Array.from(monthlyByCurrency, ([currency, amount]) => money(amount, currency)).join(" · ") || "—";
   const history = historyTarget ? payments.filter(p => p.subscription_id === historyTarget.id) : [];
+  const paginatedHistory = history.slice(historyPage * 10, (historyPage + 1) * 10);
 
   return (
     <Stack spacing={3}>
@@ -306,9 +312,9 @@ export function SubscriptionsManager() {
       <Stack direction={{ xs: "column", xl: "row" }} alignItems={{ xs: "stretch", xl: "center" }} justifyContent="space-between" spacing={1.5}>
         <Box><Typography variant="h6" fontWeight={700}>Your subscriptions</Typography><Typography variant="body2" color="text.secondary">{filtered.length} {filtered.length === 1 ? "subscription" : "subscriptions"}</Typography></Box>
         <Stack direction="row" spacing={1} useFlexGap flexWrap="wrap">
-          <TextField size="small" placeholder="Search subscriptions" value={search} onChange={e => setSearch(e.target.value)} InputProps={{ startAdornment: <SearchRounded fontSize="small" sx={{ mr: 1, color: "text.secondary" }} /> }} />
-          <TextField select size="small" label="Account" value={accountFilter} onChange={e => setAccountFilter(e.target.value)} sx={{ minWidth: 145 }}><MenuItem value="all">All accounts</MenuItem>{accounts.map(a => <MenuItem key={a.id} value={a.id}>{a.name}</MenuItem>)}</TextField>
-          <TextField select size="small" label="Status" value={statusFilter} onChange={e => setStatusFilter(e.target.value)} sx={{ minWidth: 135 }}><MenuItem value="all">All statuses</MenuItem><MenuItem value="active">Active</MenuItem><MenuItem value="inactive">Inactive</MenuItem></TextField>
+          <TextField size="small" placeholder="Search subscriptions" value={search} onChange={e => { setSearch(e.target.value); setPage(0); }} InputProps={{ startAdornment: <SearchRounded fontSize="small" sx={{ mr: 1, color: "text.secondary" }} /> }} />
+          <TextField select size="small" label="Account" value={accountFilter} onChange={e => { setAccountFilter(e.target.value); setPage(0); }} sx={{ minWidth: 145 }}><MenuItem value="all">All accounts</MenuItem>{accounts.map(a => <MenuItem key={a.id} value={a.id}>{a.name}</MenuItem>)}</TextField>
+          <TextField select size="small" label="Status" value={statusFilter} onChange={e => { setStatusFilter(e.target.value); setPage(0); }} sx={{ minWidth: 135 }}><MenuItem value="all">All statuses</MenuItem><MenuItem value="active">Active</MenuItem><MenuItem value="inactive">Inactive</MenuItem></TextField>
           <Tooltip title="Refresh"><span><IconButton onClick={() => void loadData()} disabled={loading}><RefreshRounded /></IconButton></span></Tooltip>
         </Stack>
       </Stack>
@@ -321,7 +327,7 @@ export function SubscriptionsManager() {
           <Table size="medium" stickyHeader>
             <TableHead><TableRow><TableCell>Service</TableCell><TableCell>Account</TableCell><TableCell>Amount</TableCell><TableCell>Next billing</TableCell><TableCell>Status</TableCell><TableCell align="right"> </TableCell></TableRow></TableHead>
             <TableBody>
-              {filtered.map(subscription => {
+              {paginatedFiltered.map(subscription => {
                 const account = accountById.get(subscription.account_id);
                 const days = daysUntil(subscription.next_billing_date);
                 return <TableRow key={subscription.id} hover>
@@ -337,10 +343,21 @@ export function SubscriptionsManager() {
           </Table>
         </TableContainer>
       )}
+      {!loading && filtered.length > 0 && <TablePagination
+        component={Paper}
+        count={filtered.length}
+        page={Math.min(page, pageCount - 1)}
+        onPageChange={(_, nextPage) => setPage(nextPage)}
+        rowsPerPage={rowsPerPage}
+        onRowsPerPageChange={(event) => { setRowsPerPage(Number(event.target.value)); setPage(0); }}
+        rowsPerPageOptions={[50, 100, 250]}
+        labelRowsPerPage="Rows per page:"
+        sx={{ border: 1, borderColor: "divider", borderRadius: 1.5, ".MuiTablePagination-toolbar": { minHeight: 56, px: { xs: 1, sm: 2 }, flexWrap: "wrap" } }}
+      />}
       <Menu anchorEl={menu?.element} open={Boolean(menu)} onClose={() => setMenu(null)}>
         <MenuItem onClick={() => menu && openEdit(menu.subscription)}><EditOutlined fontSize="small" sx={{ mr: 1 }} />Edit subscription</MenuItem>
         {menu?.subscription.is_active && <MenuItem onClick={() => menu && openPayment(menu.subscription)}><CalendarMonthRounded fontSize="small" sx={{ mr: 1 }} />Record payment</MenuItem>}
-        <MenuItem onClick={() => { if (menu) { setHistoryTarget(menu.subscription); setMenu(null); } }}><HistoryRounded fontSize="small" sx={{ mr: 1 }} />Payment history</MenuItem>
+        <MenuItem onClick={() => { if (menu) { setHistoryTarget(menu.subscription); setHistoryPage(0); setMenu(null); } }}><HistoryRounded fontSize="small" sx={{ mr: 1 }} />Payment history</MenuItem>
         <MenuItem onClick={() => menu && void setActive(menu.subscription, !menu.subscription.is_active)}><AutorenewRounded fontSize="small" sx={{ mr: 1 }} />{menu?.subscription.is_active ? "Pause subscription" : "Resume subscription"}</MenuItem>
         <Divider />
         <MenuItem sx={{ color: "error.main" }} onClick={() => { if (menu) { setDeleteTarget(menu.subscription); setMenu(null); } }}><DeleteOutlineRounded fontSize="small" sx={{ mr: 1 }} />Delete</MenuItem>
@@ -360,7 +377,8 @@ export function SubscriptionsManager() {
       <Dialog scroll="paper" open={Boolean(historyTarget)} onClose={() => setHistoryTarget(null)} fullWidth maxWidth="md">
         <DialogTitle sx={{ fontWeight: 700 }}>Payment history · {historyTarget?.name}</DialogTitle>
         <DialogContent>
-          {history.length === 0 ? <Alert severity="info">No payments have been recorded for this subscription yet.</Alert> : <TableContainer><Table size="small"><TableHead><TableRow><TableCell>Billing date</TableCell><TableCell>Paid date</TableCell><TableCell>Amount</TableCell><TableCell>Notes</TableCell><TableCell align="right"> </TableCell></TableRow></TableHead><TableBody>{history.map(payment => <TableRow key={payment.id}><TableCell>{dateLabel(payment.billing_date)}</TableCell><TableCell>{dateLabel(payment.paid_date)}</TableCell><TableCell>{money(Number(payment.amount), accountById.get(historyTarget?.account_id ?? "")?.currency ?? "PHP")}</TableCell><TableCell>{payment.notes || "—"}</TableCell><TableCell align="right"><Tooltip title="Delete history entry"><span><IconButton size="small" color="error" onClick={() => void deletePayment(payment)} disabled={saving}><DeleteOutlineRounded fontSize="small" /></IconButton></span></Tooltip></TableCell></TableRow>)}</TableBody></Table></TableContainer>}
+          {history.length === 0 ? <Alert severity="info">No payments have been recorded for this subscription yet.</Alert> : <TableContainer><Table size="small"><TableHead><TableRow><TableCell>Billing date</TableCell><TableCell>Paid date</TableCell><TableCell>Amount</TableCell><TableCell>Notes</TableCell><TableCell align="right"> </TableCell></TableRow></TableHead><TableBody>{paginatedHistory.map(payment => <TableRow key={payment.id}><TableCell>{dateLabel(payment.billing_date)}</TableCell><TableCell>{dateLabel(payment.paid_date)}</TableCell><TableCell>{money(Number(payment.amount), accountById.get(historyTarget?.account_id ?? "")?.currency ?? "PHP")}</TableCell><TableCell>{payment.notes || "—"}</TableCell><TableCell align="right"><Tooltip title="Delete history entry"><span><IconButton size="small" color="error" onClick={() => void deletePayment(payment)} disabled={saving}><DeleteOutlineRounded fontSize="small" /></IconButton></span></Tooltip></TableCell></TableRow>)}</TableBody></Table></TableContainer>}
+          {history.length > 0 && <TablePagination component="div" count={history.length} page={Math.min(historyPage, Math.max(0, Math.ceil(history.length / 10) - 1))} onPageChange={(_, nextPage) => setHistoryPage(nextPage)} rowsPerPage={10} rowsPerPageOptions={[10]} />}
         </DialogContent>
         <DialogActions sx={{ px: 3, pb: 2.5 }}><Button onClick={() => setHistoryTarget(null)}>Close</Button></DialogActions>
       </Dialog>
