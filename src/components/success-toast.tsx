@@ -27,9 +27,9 @@ function getToastKind(message: string): ToastKind {
 const styles: Record<ToastKind, { severity: "success" | "info" | "warning" | "error"; icon: ReactElement; background?: string }> = {
   success: { severity: "success", icon: <CheckCircleRounded /> },
   update: { severity: "info", icon: <EditRounded /> },
-  delete: { severity: "error", icon: <DeleteOutlineRounded />, background: "#C62828" },
+  delete: { severity: "error", icon: <DeleteOutlineRounded /> },
   warning: { severity: "warning", icon: <WarningAmberRounded /> },
-  error: { severity: "error", icon: <ErrorOutlineRounded />, background: "#8E1717" },
+  error: { severity: "error", icon: <ErrorOutlineRounded /> },
   info: { severity: "info", icon: <InfoOutlined /> },
 };
 
