@@ -196,7 +196,7 @@ export function ReportsManager() {
           )}
 
           <Box className="reports-panels-grid" sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", lg: "repeat(2,minmax(0,1fr))" }, gap: 2, alignItems: "stretch" }}>
-          <Paper variant="outlined" className="reports-panel" sx={{ p: { xs: 2, sm: 2.5 }, borderRadius: 1.5, minWidth: 0, display: "flex", flexDirection: "column", height: "100%" }}>
+          <Paper variant="outlined" className="reports-panel" sx={{ p: { xs: 2, sm: 2.5 }, borderRadius: 1.5, minWidth: 0, display: "flex", flexDirection: "column", height: { xs: "auto", lg: "100%" } }}>
             <Box className="reports-panel-heading" sx={{ minHeight: { xs: 54, sm: 58 } }}>
               <Typography variant="h6" fontWeight={750}>Expense breakdown</Typography>
               <Typography variant="caption" color="text.secondary">Actual outflows grouped by category and currency.</Typography>
@@ -235,7 +235,7 @@ export function ReportsManager() {
             )}
           </Paper>
 
-          <Paper variant="outlined" className="reports-panel" sx={{ p: { xs: 2, sm: 2.5 }, borderRadius: 1.5, minWidth: 0, display: "flex", flexDirection: "column", height: "100%" }}>
+          <Paper variant="outlined" className="reports-panel" sx={{ p: { xs: 2, sm: 2.5 }, borderRadius: 1.5, minWidth: 0, display: "flex", flexDirection: "column", height: { xs: "auto", lg: "100%" } }}>
             <Box className="reports-panel-heading" sx={{ minHeight: { xs: 54, sm: 58 } }}>
               <Typography variant="h6" fontWeight={750}>Monthly trend</Typography>
               <Typography variant="caption" color="text.secondary">
