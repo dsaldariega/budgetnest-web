@@ -1,6 +1,6 @@
 import { getLocalDatabase, type AccountRecord, type CategoryRecord } from "../database/local-database";
 import { createWebCanonicalSnapshot, currencyExponent } from "./adapters";
-import { validateCanonicalSnapshot, type CanonicalSnapshot } from "./contract";
+import { validateCanonicalSnapshot, type CanonicalRecord, type CanonicalSnapshot } from "./contract";
 const stamp=(createdAt:string,updatedAt:string,deletedAt?:string)=>({createdAt,updatedAt,...(deletedAt?{deletedAt}:{})});
 function accountFor(rows:AccountRecord[],id:string,entity:string):AccountRecord{const a=rows.find(x=>x.id===id);if(!a)throw new Error(`${entity} references missing account ${id}.`);return a;}
 function minor(v:number,c:string,label:string):number{const e=currencyExponent(c),n=Math.round((v+Number.EPSILON)*10**e);if(!Number.isFinite(v)||!Number.isSafeInteger(n)||Math.abs(v*10**e-n)>1e-7)throw new Error(`${label} cannot be represented in ${c} minor units.`);return n;}
