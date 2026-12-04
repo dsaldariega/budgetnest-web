@@ -102,6 +102,8 @@ function describe(item: Activity) {
   const parts = [name, type, category, frequency].filter(Boolean);
   if (amount !== null)
     parts.push(amount.toLocaleString("en-PH", { maximumFractionDigits: 2 }));
+  const importedCount = typeof details.imported_count === "number" ? details.imported_count : null;
+  if (importedCount !== null) parts.push(`${importedCount.toLocaleString("en-PH")} transaction rows`);
   return (
     parts.join(" · ") ||
     (item.entity_type ? titleCase(item.entity_type) : "Account activity")
@@ -149,7 +151,13 @@ export function ActivityManager() {
   useEffect(() => {
     let active = true;
     queueMicrotask(() => { if (active) void load(); });
-    return () => { active = false; loadSequence.current += 1; };
+    const handleDataChanged = () => void load();
+    window.addEventListener("budgetnest:data-changed", handleDataChanged);
+    return () => {
+      active = false;
+      loadSequence.current += 1;
+      window.removeEventListener("budgetnest:data-changed", handleDataChanged);
+    };
   }, [load]);
 
   const filtered = items.filter((item) => {
