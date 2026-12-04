@@ -877,12 +877,7 @@ export function TransactionsManager() {
           </Box>
         </Box>
       )}
-      <Stack
-        direction={{ xs: "column", md: "row" }}
-        alignItems={{ xs: "stretch", md: "center" }}
-        justifyContent="space-between"
-        spacing={1.5}
-      >
+      <Stack spacing={1.5}>
         <Box>
           <Typography variant="h6" fontWeight={700}>
             Transaction history
@@ -890,14 +885,29 @@ export function TransactionsManager() {
           <Typography variant="body2" color="text.secondary">
             {filtered.length} records
           </Typography>
-          <Stack direction="row" spacing={1} useFlexGap flexWrap="wrap" sx={{ mt: 1 }}>
-            <Button size="small" variant="outlined" startIcon={<DownloadRounded />} onClick={exportTransactions} disabled={filtered.length === 0}>
+        </Box>
+        <Stack
+          direction={{ xs: "column", xl: "row" }}
+          alignItems={{ xs: "stretch", xl: "center" }}
+          justifyContent="space-between"
+          spacing={1.5}
+          sx={{ minWidth: 0 }}
+        >
+          <Stack
+            direction="row"
+            spacing={1}
+            useFlexGap
+            flexWrap="wrap"
+            alignItems="center"
+            sx={{ flexShrink: 0 }}
+          >
+            <Button size="small" variant="outlined" startIcon={<DownloadRounded />} onClick={exportTransactions} disabled={filtered.length === 0} sx={{ minHeight: 40 }}>
               Export CSV
             </Button>
-            <Button size="small" variant="outlined" startIcon={<UploadFileRounded />} onClick={() => fileInputRef.current?.click()} disabled={loading || accounts.length === 0}>
+            <Button size="small" variant="outlined" startIcon={<UploadFileRounded />} onClick={() => fileInputRef.current?.click()} disabled={loading || accounts.length === 0} sx={{ minHeight: 40 }}>
               Import CSV
             </Button>
-            <Button size="small" color="inherit" variant="text" startIcon={<FileDownloadRounded />} onClick={() => downloadCsvFile(`budgetnest-transactions-template.csv`, [])}>
+            <Button size="small" color="inherit" variant="text" startIcon={<FileDownloadRounded />} onClick={() => downloadCsvFile("budgetnest-transactions-template.csv", [])} sx={{ minHeight: 40 }}>
               Download template
             </Button>
             <Button size="small" color="inherit" variant="text" startIcon={<FileDownloadRounded />} disabled={activeAccounts.length === 0} onClick={() => {
@@ -910,110 +920,108 @@ export function TransactionsManager() {
               ];
               downloadCsvFile("budgetnest-transactions-sample.csv", sampleRows);
               setNotice(`Sample CSV created for your ${account.name} account. Review the rows before importing.`);
-            }}>
+            }} sx={{ minHeight: 40 }}>
               Sample CSV
             </Button>
             <input ref={fileInputRef} type="file" accept=".csv,text/csv" hidden onChange={handleImportFile} />
           </Stack>
-        </Box>
-        <Stack
-          direction={{ xs: "column", sm: "row" }}
-          spacing={1}
-          alignItems={{ xs: "stretch", sm: "center" }}
-          sx={{
-            width: { xs: "100%", md: "auto" },
-            "& > .MuiFormControl-root, & > .MuiTextField-root": {
-              width: { xs: "100%", sm: "auto" },
-              minWidth: { sm: 135 },
-            },
-          }}
-        >
-          <TextField
-            size="small"
-            placeholder="Search transactions"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            InputProps={{
-              startAdornment: (
-                <InputAdornment position="start">
-                  <SearchRounded fontSize="small" />
-                </InputAdornment>
-              ),
-            }}
-            sx={{ minWidth: { sm: 220 } }}
-          />
-          <TextField
-            select
-            size="small"
-            label="Type"
-            value={typeFilter}
-            onChange={(e) => setTypeFilter(e.target.value)}
-            sx={{ minWidth: { sm: 125 } }}
-          >
-            <MenuItem value="all">All types</MenuItem>
-            <MenuItem value="income">Income</MenuItem>
-            <MenuItem value="expense">Expense</MenuItem>
-            <MenuItem value="transfer">Transfer</MenuItem>
-          </TextField>
-          <TextField
-            select
-            size="small"
-            label="Account"
-            value={accountFilter}
-            onChange={(e) => setAccountFilter(e.target.value)}
-            sx={{ minWidth: { sm: 150 } }}
-          >
-            <MenuItem value="all">All accounts</MenuItem>
-            {accounts.map((a) => (
-              <MenuItem key={a.id} value={a.id}>
-                {a.name}
-              </MenuItem>
-            ))}
-          </TextField>
-          <TextField
-            select
-            size="small"
-            label="Month"
-            value={monthFilter}
-            onChange={(e) => setMonthFilter(e.target.value)}
-            sx={{ minWidth: { sm: 145 } }}
-          >
-            <MenuItem value="all">All time</MenuItem>
-            {months.map((m) => (
-              <MenuItem key={m} value={m}>
-                {monthsLabel(m)}
-              </MenuItem>
-            ))}
-          </TextField>
           <Stack
             direction="row"
-            spacing={0.5}
-            justifyContent={{ xs: "flex-end", sm: "flex-start" }}
-            sx={{ alignSelf: { xs: "flex-end", sm: "center" } }}
+            spacing={1}
+            useFlexGap
+            flexWrap="wrap"
+            alignItems="center"
+            sx={{
+              minWidth: 0,
+              flex: { xs: "1 1 auto", xl: "0 1 auto" },
+              "& > .MuiFormControl-root, & > .MuiTextField-root": {
+                flex: { xs: "1 1 100%", sm: "0 1 auto" },
+                minWidth: { xs: "100%", sm: 125 },
+              },
+            }}
           >
-            <Tooltip title="Clear filters">
-              <span>
-                <IconButton
-                  onClick={() => {
-                    setSearch("");
-                    setTypeFilter("all");
-                    setAccountFilter("all");
-                    setMonthFilter("all");
-                  }}
-                  disabled={!search && typeFilter === "all" && accountFilter === "all" && monthFilter === "all"}
-                  aria-label="Clear transaction filters"
-                >
-                  <FilterAltOffRounded />
-                </IconButton>
-              </span>
-            </Tooltip>
-            <Tooltip title="Refresh">
-              <span>
-                <IconButton onClick={() => void loadData()} disabled={loading}>
-                  <RefreshRounded />
-                </IconButton>
-              </span>
-            </Tooltip>
+            <TextField
+              size="small"
+              placeholder="Search transactions"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              InputProps={{
+                startAdornment: (
+                  <InputAdornment position="start">
+                    <SearchRounded fontSize="small" />
+                  </InputAdornment>
+                ),
+              }}
+              sx={{ minWidth: { sm: 220 }, flex: { sm: "1 1 220px" } }}
+            />
+            <TextField
+              select
+              size="small"
+              label="Type"
+              value={typeFilter}
+              onChange={(e) => setTypeFilter(e.target.value)}
+              sx={{ minWidth: { sm: 125 } }}
+            >
+              <MenuItem value="all">All types</MenuItem>
+              <MenuItem value="income">Income</MenuItem>
+              <MenuItem value="expense">Expense</MenuItem>
+              <MenuItem value="transfer">Transfer</MenuItem>
+            </TextField>
+            <TextField
+              select
+              size="small"
+              label="Account"
+              value={accountFilter}
+              onChange={(e) => setAccountFilter(e.target.value)}
+              sx={{ minWidth: { sm: 150 } }}
+            >
+              <MenuItem value="all">All accounts</MenuItem>
+              {accounts.map((a) => (
+                <MenuItem key={a.id} value={a.id}>
+                  {a.name}
+                </MenuItem>
+              ))}
+            </TextField>
+            <TextField
+              select
+              size="small"
+              label="Month"
+              value={monthFilter}
+              onChange={(e) => setMonthFilter(e.target.value)}
+              sx={{ minWidth: { sm: 145 } }}
+            >
+              <MenuItem value="all">All time</MenuItem>
+              {months.map((m) => (
+                <MenuItem key={m} value={m}>
+                  {monthsLabel(m)}
+                </MenuItem>
+              ))}
+            </TextField>
+            <Stack direction="row" spacing={0.5} alignItems="center">
+              <Tooltip title="Clear filters">
+                <span>
+                  <IconButton
+                    onClick={() => {
+                      setSearch("");
+                      setTypeFilter("all");
+                      setAccountFilter("all");
+                      setMonthFilter("all");
+                    }}
+                    disabled={!search && typeFilter === "all" && accountFilter === "all" && monthFilter === "all"}
+                    aria-label="Clear transaction filters"
+                  >
+                    <FilterAltOffRounded />
+                  </IconButton>
+                </span>
+              </Tooltip>
+              <Tooltip title="Refresh">
+                <span>
+                  <IconButton onClick={() => void loadData()} disabled={loading}>
+                    <RefreshRounded />
+                  </IconButton>
+                </span>
+              </Tooltip>
+            </Stack>
           </Stack>
         </Stack>
       </Stack>
