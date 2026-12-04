@@ -214,7 +214,7 @@ export function ReportsManager() {
                     <Box key={currency}>
                       <Typography fontWeight={750} variant="body2" mb={1}>{currency}</Typography>
                       <Stack spacing={1.5}>
-                        {rows.slice(0, 10).map((item) => (
+                        {rows.map((item) => (
                           <Box key={item.category}>
                             <Stack direction="row" justifyContent="space-between" alignItems="center" spacing={1} mb={0.5}>
                               <Typography variant="body2" fontWeight={600}>{item.category}</Typography>
