@@ -195,16 +195,18 @@ export function ReportsManager() {
             </Box>
           )}
 
-          <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", lg: "repeat(2,minmax(0,1fr))" }, gap: 2 }}>
-          <Paper variant="outlined" sx={{ p: { xs: 2, sm: 2.5 }, borderRadius: 1.5, minWidth: 0 }}>
-            <Typography variant="h6" fontWeight={750}>Expense breakdown</Typography>
-            <Typography variant="caption" color="text.secondary">Actual outflows grouped by category and currency.</Typography>
+          <Box className="reports-panels-grid" sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", lg: "repeat(2,minmax(0,1fr))" }, gap: 2, alignItems: "stretch" }}>
+          <Paper variant="outlined" className="reports-panel" sx={{ p: { xs: 2, sm: 2.5 }, borderRadius: 1.5, minWidth: 0, display: "flex", flexDirection: "column", height: "100%" }}>
+            <Box className="reports-panel-heading" sx={{ minHeight: { xs: 54, sm: 58 } }}>
+              <Typography variant="h6" fontWeight={750}>Expense breakdown</Typography>
+              <Typography variant="caption" color="text.secondary">Actual outflows grouped by category and currency.</Typography>
+            </Box>
             {report.categories.length === 0 ? (
-              <Typography variant="body2" color="text.secondary" sx={{ mt: 2 }}>No expenses recorded for this period.</Typography>
+              <Box className="reports-scroll-area reports-empty-state" sx={{ mt: 2, height: { xs: 340, sm: 400 }, display: "flex", alignItems: "center", justifyContent: "center" }}><Typography variant="body2" color="text.secondary">No expenses recorded for this period.</Typography></Box>
             ) : (
               <Box
                 className="reports-scroll-area"
-                sx={{ mt: 2, maxHeight: { xs: 340, sm: 400 }, overflowY: "auto", pr: 1, overscrollBehavior: "contain" }}
+                sx={{ mt: 2, height: { xs: 340, sm: 400 }, minHeight: 0, overflowY: "auto", pr: 1, overscrollBehavior: "contain" }}
               >
               <Stack spacing={2.5}>
                 {currencies.filter((currency) => report.categories.some((item) => item.currency === currency)).map((currency) => {
@@ -217,8 +219,8 @@ export function ReportsManager() {
                         {rows.map((item) => (
                           <Box key={item.category}>
                             <Stack direction="row" justifyContent="space-between" alignItems="center" spacing={1} mb={0.5}>
-                              <Typography variant="body2" fontWeight={600}>{item.category}</Typography>
-                              <Typography variant="body2" fontWeight={700}>{money(item.amount, currency)}</Typography>
+                              <Typography variant="body2" fontWeight={600} sx={{ minWidth: 0, overflowWrap: "anywhere" }}>{item.category}</Typography>
+                              <Typography variant="body2" fontWeight={700} sx={{ flexShrink: 0, whiteSpace: "nowrap" }}>{money(item.amount, currency)}</Typography>
                             </Stack>
                             <LinearProgress variant="determinate" value={total > 0 ? item.amount / total * 100 : 0} sx={{ height: 7, borderRadius: 5 }} />
                             <Typography variant="caption" color="text.secondary">{item.transactionCount} transaction(s)</Typography>
@@ -233,17 +235,19 @@ export function ReportsManager() {
             )}
           </Paper>
 
-          <Paper variant="outlined" sx={{ p: { xs: 2, sm: 2.5 }, borderRadius: 1.5, minWidth: 0 }}>
-            <Typography variant="h6" fontWeight={750}>Monthly trend</Typography>
-            <Typography variant="caption" color="text.secondary">
-              Year-to-date income and expenses, shown separately by currency.
-            </Typography>
+          <Paper variant="outlined" className="reports-panel" sx={{ p: { xs: 2, sm: 2.5 }, borderRadius: 1.5, minWidth: 0, display: "flex", flexDirection: "column", height: "100%" }}>
+            <Box className="reports-panel-heading" sx={{ minHeight: { xs: 54, sm: 58 } }}>
+              <Typography variant="h6" fontWeight={750}>Monthly trend</Typography>
+              <Typography variant="caption" color="text.secondary">
+                Year-to-date income and expenses, shown separately by currency.
+              </Typography>
+            </Box>
             {report.monthlyTrend.length === 0 ? (
-              <Typography variant="body2" color="text.secondary" sx={{ mt: 2 }}>No monthly activity available.</Typography>
+              <Box className="reports-scroll-area reports-empty-state" sx={{ mt: 2, height: { xs: 340, sm: 400 }, display: "flex", alignItems: "center", justifyContent: "center" }}><Typography variant="body2" color="text.secondary">No monthly activity available.</Typography></Box>
             ) : (
               <Box
                 className="reports-scroll-area"
-                sx={{ mt: 2, maxHeight: { xs: 340, sm: 400 }, overflowY: "auto", pr: 1, overscrollBehavior: "contain" }}
+                sx={{ mt: 2, height: { xs: 340, sm: 400 }, minHeight: 0, overflowY: "auto", pr: 1, overscrollBehavior: "contain" }}
               >
               <Stack spacing={2.5}>
                 {currencies.filter((currency) => report.monthlyTrend.some((item) => item.currency === currency)).map((currency) => {
@@ -257,16 +261,16 @@ export function ReportsManager() {
                           <Box key={item.month}>
                             <Typography variant="caption" color="text.secondary">{monthLabel(item.month)}</Typography>
                             <Stack direction="row" spacing={1} alignItems="center" mt={0.5}>
-                              <Box sx={{ width: "50%", minWidth: 0 }}>
+                              <Box sx={{ flex: 1, minWidth: 0 }}>
                                 <LinearProgress color="success" variant="determinate" value={item.income / max * 100} sx={{ height: 8, borderRadius: 5 }} />
                               </Box>
-                              <Typography variant="caption" color="success.main" sx={{ minWidth: 88 }}>{money(item.income, currency)}</Typography>
+                              <Typography variant="caption" color="success.main" sx={{ width: { xs: 112, sm: 128 }, flexShrink: 0, whiteSpace: "nowrap", textAlign: "left" }}>{money(item.income, currency)}</Typography>
                             </Stack>
                             <Stack direction="row" spacing={1} alignItems="center" mt={0.5}>
-                              <Box sx={{ width: "50%", minWidth: 0 }}>
+                              <Box sx={{ flex: 1, minWidth: 0 }}>
                                 <LinearProgress color="error" variant="determinate" value={item.expenses / max * 100} sx={{ height: 8, borderRadius: 5 }} />
                               </Box>
-                              <Typography variant="caption" color="error.main" sx={{ minWidth: 88 }}>{money(item.expenses, currency)}</Typography>
+                              <Typography variant="caption" color="error.main" sx={{ width: { xs: 112, sm: 128 }, flexShrink: 0, whiteSpace: "nowrap", textAlign: "left" }}>{money(item.expenses, currency)}</Typography>
                             </Stack>
                           </Box>
                         ))}
