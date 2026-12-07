@@ -1,12 +1,24 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40">
-  <defs>
-    <linearGradient id="wallet" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#789B82"/>
-      <stop offset="58%" stop-color="#355C4A"/>
-      <stop offset="100%" stop-color="#244536"/>
-    </linearGradient>
-  </defs>
-  <rect width="40" height="40" rx="11" fill="url(#wallet)"/>
-  <path fill="#fff" d="M29 12H11.5A2.5 2.5 0 0 0 9 14.5v11A2.5 2.5 0 0 0 11.5 28h17a2.5 2.5 0 0 0 2.5-2.5v-11a2.5 2.5 0 0 0-2-2.45V12Zm-17.5 2.5H29v2h-5a4 4 0 0 0 0 8h5v1H11.5v-11Zm17.5 7.5h-5a1.5 1.5 0 0 1 0-3h5v3Zm-2-8H11.5v-.5h15.5v.5Z"/>
-  <circle cx="24" cy="20.5" r="1" fill="#244536"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32" fill="none">
+  <style>
+    .bg { fill: #F8F6EF; }
+    .primary { stroke: #355C4A; }
+    .leaf-r { fill: #789B82; stroke: #355C4A; }
+    .leaf-l { fill: #DCE8DC; stroke: #355C4A; }
+    .inner { stroke: #789B82; }
+    @media (prefers-color-scheme: dark) {
+      .bg { fill: #1F352B; }
+      .primary { stroke: #DCE8DC; }
+      .leaf-r { fill: #789B82; stroke: #DCE8DC; }
+      .leaf-l { fill: #355C4A; stroke: #DCE8DC; }
+      .inner { stroke: #789B82; }
+    }
+  </style>
+  <rect class="bg" width="32" height="32" rx="8"/>
+  <g transform="translate(4, 4)">
+    <path class="leaf-r" d="M12 10C12 6.68629 14.6863 4 18 4H20V6C20 9.31371 17.3137 12 14 12H12V10Z" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+    <path class="leaf-l" d="M12 11C12 8.23858 9.76142 6 7 6H5V7C5 9.76142 7.23858 12 10 12H12V11Z" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+    <path class="primary" d="M12 10V15.5" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+    <path class="primary" d="M4 14C4 18.4183 7.58172 21 12 21C16.4183 21 20 18.4183 20 14" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    <path class="inner" d="M7.5 15.2C8.8 16.9 10.3 17.7 12 17.7C13.7 17.7 15.2 16.9 16.5 15.2" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
 </svg>
