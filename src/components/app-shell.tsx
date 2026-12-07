@@ -3,13 +3,13 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { buildNotifications } from "@/lib/notifications";
 import type { AppNotification } from "@/lib/notifications";
 import { listLocalAccounts, listLocalBudgets, listLocalGoals, listLocalSubscriptions, listLocalTransactions } from "@/database";
 import {
   AccountBalanceWalletOutlined,
-  AccountBalanceWalletRounded,
   AssessmentOutlined,
   AutorenewOutlined,
   DashboardOutlined,
@@ -63,6 +63,7 @@ import { useTheme } from "@mui/material/styles";
 import { useThemeMode } from "@/components/theme-provider";
 import { revokeGoogleDriveSession } from "@/sync/google-drive-session";
 import { PageContentSkeleton } from "@/components/page-content-skeleton";
+import { BudgetNestMuiIcon } from "@/assets/web/react/BudgetNestMuiIcon";
 
 const drawerWidth = 252;
 const WELCOME_DISMISSED_EVENT = "budgetnest:welcome-dismissed";
@@ -285,51 +286,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           borderColor: "divider",
         }}
       >
-        <Box
-          sx={{
-            width: { xs: 36, sm: 40 },
-            height: { xs: 36, sm: 40 },
-            flexShrink: 0,
-            borderRadius: 1.5,
-            display: "grid",
-            placeItems: "center",
-            background:
-              "linear-gradient(145deg, #789B82 0%, #355C4A 58%, #244536 100%)",
-            color: "primary.contrastText",
-            fontWeight: 700,
-            fontSize: { xs: 18, sm: 20 },
-            boxShadow: "0 3px 10px rgba(53,92,74,0.22)",
-          }}
-        >
-          <AccountBalanceWalletRounded sx={{ fontSize: { xs: 21, sm: 23 } }} />
-        </Box>
-        <Box sx={{ minWidth: 0, flexShrink: 0 }}>
-          <Typography
-            sx={{
-              fontSize: { xs: 16.5, sm: 18 },
-              fontWeight: 700,
-              letterSpacing: "-0.035em",
-              lineHeight: 1.15,
-              whiteSpace: "nowrap",
-            }}
-          >
-            BudgetNest
-          </Typography>
-          <Typography
-            sx={{
-              display: "block",
-              mt: 0.2,
-              fontSize: { xs: 9, sm: 9.5 },
-              fontWeight: 550,
-              letterSpacing: "0.105em",
-              lineHeight: 1.3,
-              color: "text.secondary",
-              whiteSpace: "nowrap",
-            }}
-          >
-            PERSONAL FINANCE
-          </Typography>
-        </Box>
+        <Image
+          src={require("@/assets/svg/budgetnest-logo-horizontal.svg").default}
+          alt="BudgetNest"
+          width={190}
+          height={48}
+          priority
+          style={{ width: "100%", maxWidth: 190, height: "auto", display: "block" }}
+        />
         {!isDesktop && <Box sx={{ flexGrow: 1, minWidth: 0 }} />}
         {!isDesktop && (
           <IconButton
@@ -790,7 +754,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   eyebrow: "Welcome to BudgetNest",
                   title: "A calmer place for your money.",
                   description: "BudgetNest helps you keep your spending, budgets, and financial goals in one simple place.",
-                  icon: <AccountBalanceWalletRounded />,
+                  icon: <BudgetNestMuiIcon sx={{ fontSize: 28 }} />,
                 },
                 {
                   eyebrow: "Take control of your finances",
