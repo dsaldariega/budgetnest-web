@@ -292,7 +292,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           width={190}
           height={48}
           priority
-          style={{ width: "100%", maxWidth: 190, height: "auto", display: "block" }}
+          style={{ width: isDesktop ? 190 : 160, height: "auto", flexShrink: 0, display: "block" }}
         />
         {!isDesktop && <Box sx={{ flexGrow: 1, minWidth: 0 }} />}
         {!isDesktop && (
